@@ -1,0 +1,3783 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="dark" />
+<link rel="icon" href="data:," />
+<title>رادار الكاميرا</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+<style>
+  :root{
+    --bg:#05080c; --panel:rgba(16,24,32,.82); --panel2:rgba(20,32,42,.9);
+    --ink:#e8f4ee; --muted:#93b3a6; --faint:#5f7d70;
+    --line:rgba(120,200,165,.16); --line2:rgba(120,220,180,.32);
+    --accent:#2bff8f; --accent2:#22d3ee; --accent-dim:#0a7a43; --accent-ink:#02120a;
+    --amber:#ffb52e; --red:#ff4d5e; --violet:#c084fc; --screen:#020d07;
+    --shadow:0 18px 44px rgba(0,0,0,.55); --r:18px;
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{margin:0;color:var(--ink);font-family:"IBM Plex Sans Arabic",Tahoma,Arial,sans-serif;
+    background:
+      radial-gradient(1000px 480px at 88% -8%,rgba(43,255,143,.10),transparent 60%),
+      radial-gradient(820px 460px at -5% 108%,rgba(34,211,238,.07),transparent 60%),
+      linear-gradient(rgba(140,230,190,.03) 1px,transparent 1px),
+      linear-gradient(90deg,rgba(140,230,190,.03) 1px,transparent 1px),var(--bg);
+    background-size:auto,auto,42px 42px,42px 42px,auto;
+    padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));}
+  .mono{font-family:"IBM Plex Mono",monospace;direction:ltr;unicode-bidi:embed}
+  .wrap{max-width:1460px;margin:0 auto;padding:14px 16px 40px}
+  .topbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:14px}
+  .rule-chip{display:inline-flex;align-items:center;gap:8px;color:var(--muted);font-size:.88rem;
+    border:1px solid var(--line);border-radius:999px;padding:8px 14px;background:rgba(10,18,24,.6);backdrop-filter:blur(8px)}
+  .rule-chip b{color:var(--accent)} .rule-chip .amb{color:var(--amber);font-weight:700}
+  .status{display:inline-flex;align-items:center;gap:9px;background:var(--panel);border:1px solid var(--line2);
+    border-radius:999px;padding:10px 17px;font-weight:600;box-shadow:var(--shadow);min-height:46px;backdrop-filter:blur(10px)}
+  .dot{width:11px;height:11px;border-radius:50%;background:var(--amber);flex:none}
+  .dot.on{background:var(--accent);animation:pulse 1.6s infinite}
+  .dot.err{background:var(--red);animation:pulse 1s infinite}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(43,255,143,.5)}70%{box-shadow:0 0 0 10px rgba(43,255,143,0)}100%{box-shadow:0 0 0 0 rgba(43,255,143,0)}}
+  @media (prefers-reduced-motion:reduce){.dot.on,.dot.err{animation:none}}
+
+  .modes{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:16px}
+  @media (max-width:680px){.modes{grid-template-columns:1fr}}
+  .mode-card{background:linear-gradient(155deg,rgba(24,44,52,.92),rgba(10,20,26,.92) 65%);
+    border:1px solid var(--line2);border-radius:22px;padding:18px;box-shadow:var(--shadow);
+    display:flex;flex-direction:column;gap:10px;position:relative;overflow:hidden;backdrop-filter:blur(10px)}
+  .mode-card::after{content:"";position:absolute;inset:0 0 auto 0;height:3px;
+    background:linear-gradient(90deg,transparent,var(--accent-dim),transparent)}
+  .mode-card.active{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent),0 18px 44px rgba(0,0,0,.6)}
+  .mode-card.active::after{background:linear-gradient(90deg,transparent,var(--accent),transparent)}
+  .mode-head{display:flex;align-items:center;gap:12px}
+  .mode-ico{width:50px;height:50px;flex:none;border-radius:15px;background:rgba(43,255,143,.09);
+    border:1px solid var(--line2);display:grid;place-items:center}
+  .mode-head h2{margin:0;font-size:1.22rem;font-weight:700;letter-spacing:.1px}
+  .mode-head .sub{color:var(--accent2);font-size:.85rem;margin-top:2px;font-weight:600}
+  .mode-card p{margin:0;color:var(--muted);line-height:1.85;font-size:.93rem;flex:1}
+  .mode-card p b{color:var(--ink)}
+  .mode-live{display:none;align-items:center;gap:8px;color:var(--accent);font-weight:700;font-size:.9rem}
+  .mode-card.active .mode-live{display:inline-flex}
+  .mode-live i{width:9px;height:9px;border-radius:50%;background:var(--accent);animation:pulse 1.4s infinite}
+
+  .alarm-banner{display:none;align-items:center;flex-wrap:wrap;gap:10px 14px;margin-bottom:16px;
+    background:rgba(255,77,94,.13);border:2px solid var(--red);border-radius:16px;padding:13px 16px}
+  .alarm-banner.show{display:flex;animation:alarmPulse 1.1s ease-in-out infinite}
+  @keyframes alarmPulse{0%,100%{box-shadow:0 0 0 0 rgba(255,77,94,0)}50%{box-shadow:0 0 0 7px rgba(255,77,94,.22)}}
+  @media (prefers-reduced-motion:reduce){.alarm-banner.show{animation:none}}
+  .alarm-title{font-weight:700;color:var(--red);font-size:1.05rem}
+  .alarm-text{flex:1 1 240px;line-height:1.65}
+
+  .grid{display:grid;grid-template-columns:336px minmax(0,1.15fr) minmax(340px,.92fr);gap:16px;align-items:start}
+  .grid>*{min-width:0}
+  @media (max-width:1099px){.grid{grid-template-columns:minmax(0,1.22fr) minmax(330px,.85fr)}}
+  @media (max-width:920px){.grid{grid-template-columns:minmax(0,1fr)}}
+  .panel{background:linear-gradient(170deg,var(--panel2),var(--panel) 58%);border:1px solid var(--line);
+    border-radius:22px;box-shadow:var(--shadow);padding:17px;position:relative;backdrop-filter:blur(10px)}
+  .panel h2{margin:0 0 13px;font-size:1.06rem;font-weight:700;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .panel h2 .tag{margin-inline-start:auto;font-size:.75rem;font-weight:600;color:var(--muted);
+    background:rgba(43,255,143,.08);border:1px solid var(--line);border-radius:999px;padding:4px 11px;white-space:nowrap}
+  .panel h2 .hbtn{margin-inline-start:auto;min-height:38px;padding:6px 13px;font-size:.86rem}
+  .panel h2 .tag + .hbtn{margin-inline-start:0}
+  .main-col,.side{display:grid;gap:16px;min-width:0}
+
+  .radar-bezel{position:relative;width:100%;max-width:680px;margin:0 auto;padding:13px;border-radius:50%;
+    background:radial-gradient(circle at 50% 36%,#1a3d34 0,#0b211b 55%,#05130f 100%);
+    border:1px solid var(--line2);box-shadow:inset 0 2px 20px rgba(0,0,0,.75),0 20px 46px rgba(0,0,0,.55)}
+  #radar{display:block;width:100%;aspect-ratio:1/1;border-radius:50%;background:var(--screen);cursor:pointer;touch-action:manipulation}
+  .alert-flash{position:absolute;inset:8px;border-radius:50%;border:4px solid var(--red);opacity:0;pointer-events:none}
+  .alert-flash.go{animation:flash .8s ease-out}
+  @keyframes flash{0%{opacity:.95}100%{opacity:0}}
+  .legend{display:flex;flex-wrap:wrap;gap:8px 18px;justify-content:center;margin-top:13px;color:var(--muted);font-size:.85rem}
+  .legend span{display:inline-flex;align-items:center;gap:7px}
+  .sw{width:12px;height:12px;border-radius:50%;flex:none}
+  .sw.g{background:#2bff8f}.sw.a{background:#ffb52e}
+  .sw.watch{background:transparent;border:2px dashed #ffb52e;border-radius:3px}
+  .sw.w{background:rgba(43,255,143,.25);border:1px solid rgba(43,255,143,.65);border-radius:3px}
+
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:16px}
+  @media (max-width:560px){.stats{grid-template-columns:repeat(2,1fr)}}
+  .stat{background:rgba(43,255,143,.05);border:1px solid var(--line);border-radius:14px;padding:10px 12px;text-align:center}
+  .stat b{display:block;font-size:1.3rem;line-height:1.3;color:var(--accent)}
+  .stat.cy b{color:var(--accent2)} .stat.am b{color:var(--amber)}
+  .stat span{color:var(--muted);font-size:.8rem}
+  .sess-title{margin:18px 0 2px;font-weight:700;font-size:.95rem;color:var(--ink)}
+  .timeline{margin-top:10px;border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:rgba(34,211,238,.04)}
+  .timeline .tl-head{display:flex;justify-content:space-between;color:var(--muted);font-size:.82rem;margin-bottom:8px}
+  .tl-track{position:relative;height:26px;border-bottom:2px solid var(--line2)}
+  .tl-dot{position:absolute;bottom:-6px;width:11px;height:11px;border-radius:50%;background:var(--accent);
+    border:2px solid #06281a;transform:translateX(50%)}
+  .tl-empty{color:var(--faint);font-size:.85rem;text-align:center;padding:2px 0}
+  .tl-times{color:var(--muted);font-size:.8rem;margin-top:8px;line-height:1.7}
+  .meter{height:10px;border-radius:99px;background:rgba(43,255,143,.12);overflow:hidden;margin-top:8px}
+  .meter i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent-dim),var(--accent));border-radius:99px;transition:width .18s ease}
+  .meter-wrap{margin-top:14px}
+  .meter-wrap .row{display:flex;justify-content:space-between;color:var(--muted);font-size:.85rem}
+
+  /* target detail */
+  .detail[hidden]{display:none}
+  .detail{border-color:var(--amber)}
+  .detail-top{display:grid;grid-template-columns:150px 1fr;gap:14px;align-items:start}
+  @media (max-width:520px){.detail-top{grid-template-columns:118px 1fr}}
+  .detail img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:13px;border:2px solid var(--accent);background:#000;cursor:zoom-in}
+  .detail .d-title{font-size:1.08rem;font-weight:700;line-height:1.5}
+  .detail .d-state{font-weight:700;margin-top:3px}
+  .detail .d-state.moving{color:var(--accent)} .detail .d-state.watch{color:var(--amber)}
+  .detail-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:9px;margin-top:14px}
+  .detail-grid .cell{background:rgba(43,255,143,.05);border:1px solid var(--line);border-radius:12px;padding:9px 11px}
+  .detail-grid .cell span{display:block;color:var(--muted);font-size:.78rem;margin-bottom:3px}
+  .detail-grid .cell b{font-size:.98rem;line-height:1.5}
+  .detail-trail-wrap{margin-top:14px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+  #detailTrail{width:132px;height:132px;border-radius:50%;background:var(--screen);border:1px solid var(--line2);flex:none}
+  .detail-actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:14px}
+  .detail-actions button{min-height:44px}
+
+  .targets{display:grid;gap:8px}
+  .targets-empty{color:var(--muted);font-size:.88rem;border:1px dashed var(--line);border-radius:12px;
+    padding:10px 12px;text-align:center;line-height:1.7}
+  .trow{background:rgba(43,255,143,.045);border:1px solid var(--line);border-radius:12px;
+    padding:9px 12px;font-size:.9rem;line-height:1.55}
+  button.trow{width:100%;display:block;text-align:start;font-weight:400;cursor:pointer;color:var(--ink);min-height:0}
+  .t-main{display:flex;align-items:baseline;gap:9px;flex-wrap:wrap}
+  .t-main .bearing{margin-inline-start:auto;color:var(--accent);font-weight:700;white-space:nowrap}
+  .t-meta{display:block;color:var(--muted);font-size:.83rem;margin-top:2px}
+  .t-meta .stale{color:var(--amber);font-weight:600}
+  button.trow.selected{outline:2px solid var(--amber);outline-offset:1px;background:rgba(255,181,46,.09)}
+  .trow .id{font-weight:700;color:var(--accent)}
+  .trow .cls{font-weight:700;color:var(--accent)} .trow .uncls{color:var(--muted)}
+  .trow .state-moving{color:var(--accent);font-weight:700}
+  .trow .state-watch{color:var(--amber);font-weight:700}
+  .lock-info{margin-top:12px;border:1px solid var(--amber);background:rgba(255,181,46,.07);
+    border-radius:13px;padding:12px 14px;line-height:1.85;font-size:.93rem}
+  .lock-info[hidden]{display:none} .lock-info b{color:var(--amber)}
+
+  .sensor{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;align-items:center}
+  .sensor .big{font-size:2rem;font-weight:700;color:var(--accent);line-height:1.1}
+  .sensor .src{color:var(--muted);font-size:.88rem;line-height:1.7}
+  .sensor .src b{color:var(--ink)}
+
+  .cam-box{position:relative;border-radius:15px;overflow:hidden;background:#000;aspect-ratio:4/3;border:1px solid var(--line)}
+  .cam-box video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+  .cam-box video.mirror{transform:scaleX(-1)}
+  .cam-box video.lowlight{filter:brightness(1.45) contrast(1.18) saturate(1.12)}
+  .cam-box.drawing{cursor:crosshair;touch-action:none;outline:2px dashed var(--violet);outline-offset:-2px}
+  #overlay{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+  .cam-empty{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:20px;color:#bfe9d2;
+    background:radial-gradient(circle at 50% 42%,#0a2c1b 0,#04140c 68%)}
+  .cam-empty svg{opacity:.9;margin-bottom:8px}
+  .cam-empty p{margin:0;max-width:34ch;line-height:1.75;font-size:.95rem}
+  .cam-live{position:absolute;top:10px;inset-inline-start:10px;display:none;align-items:center;gap:7px;
+    background:rgba(0,0,0,.55);color:#fff;border-radius:999px;padding:5px 12px;font-size:.8rem;font-weight:600;z-index:2}
+  .cam-live i{width:8px;height:8px;border-radius:50%;background:#ff4040;animation:pulse 1.4s infinite}
+  .cam-heading{position:absolute;top:10px;inset-inline-end:10px;display:none;background:rgba(0,0,0,.55);color:#8cffc3;
+    border-radius:999px;padding:5px 12px;font-size:.82rem;font-weight:700;z-index:2}
+  .cam-box.live .cam-live{display:inline-flex}
+  .cam-box.live.sweep .cam-heading{display:block}
+  .cam-box.live .cam-empty{display:none}
+
+  .zones{margin-top:13px;border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:rgba(192,132,252,.045)}
+  .zones h3{margin:0 0 4px;font-size:.96rem}
+  .zones .zrow{display:flex;flex-wrap:wrap;gap:6px 16px}
+  .zones .switch{min-height:42px;padding:5px 2px}
+  .zones .btnrow{margin-top:8px}
+
+  .controls{display:grid;gap:12px}
+  .btnrow{display:flex;flex-wrap:wrap;gap:10px}
+  button{font:inherit;font-weight:600;min-height:47px;padding:10px 18px;border-radius:13px;cursor:pointer;
+    border:1px solid var(--line2);background:rgba(24,42,50,.9);color:var(--ink);
+    display:inline-flex;align-items:center;gap:8px;justify-content:center;transition:border-color .15s,background .15s}
+  button:hover{border-color:var(--accent-dim)}
+  button:active{transform:translateY(1px)}
+  button.primary{background:linear-gradient(160deg,#35ff9a,#12c96e);border-color:#12c96e;color:var(--accent-ink);
+    font-size:1.05rem;font-weight:700;width:100%;min-height:54px;box-shadow:0 8px 22px rgba(43,255,143,.22)}
+  button.danger{background:var(--red);border-color:var(--red);color:#fff;font-weight:700}
+  button[aria-pressed="true"]{outline:2px solid var(--amber);outline-offset:1px}
+  button:disabled{opacity:.42;cursor:not-allowed}
+  .slider label{display:flex;justify-content:space-between;font-size:.92rem;font-weight:600;margin-bottom:6px}
+  .slider label output{color:var(--accent);font-family:"IBM Plex Mono",monospace}
+  input[type="range"]{width:100%;height:36px;accent-color:var(--accent);margin:0}
+  .hint{color:var(--muted);font-size:.82rem;line-height:1.7;margin:2px 0 0}
+  .switch{display:flex;align-items:center;gap:12px;min-height:47px;padding:8px 4px;cursor:pointer;font-weight:600}
+  .switch input{width:24px;height:24px;accent-color:var(--accent);flex:none;margin:0}
+  .switch small{display:block;color:var(--muted);font-weight:400;font-size:.82rem;line-height:1.55}
+  .presets{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+  .presets button{min-height:42px;padding:8px 14px;font-size:.9rem}
+  .presets button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);outline:none}
+
+  .log{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+  .log li{background:rgba(43,255,143,.045);border:1px solid var(--line);border-radius:14px;
+    padding:10px;font-size:.9rem;line-height:1.6}
+  .log li.log-note{display:flex;gap:10px;align-items:flex-start;color:var(--muted);font-size:.86rem}
+  .log time{color:var(--muted);font-family:"IBM Plex Mono",monospace;font-size:.8rem;direction:ltr;flex:none}
+  .log .empty{color:var(--muted);text-align:center;line-height:1.8}
+  .capture-thumb{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:11px;
+    border:2px solid var(--accent);cursor:zoom-in;background:#000}
+  .cap-meta{display:flex;align-items:baseline;gap:9px;margin-top:9px}
+  .cap-meta .id{font-weight:700;color:var(--accent);font-size:1rem}
+  .cap-meta time{margin-inline-start:auto}
+  .cap-title{font-weight:700;margin-top:1px} .cap-title .uncls{color:var(--muted);font-weight:600}
+  .cap-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}
+  .cap-chips span{background:rgba(43,255,143,.08);border:1px solid var(--line);border-radius:999px;
+    padding:2px 10px;font-size:.8rem;color:var(--ink)}
+  .cap-actions{display:flex;gap:8px;margin-top:10px}
+  .cap-actions button{flex:1;min-height:42px;padding:7px 8px;font-size:.88rem}
+  .log li.new{animation:capNew 2.4s ease-out}
+  @keyframes capNew{0%{border-color:var(--accent);background:rgba(43,255,143,.22);
+    box-shadow:0 0 0 2px var(--accent)}100%{border-color:var(--line);box-shadow:none}}
+  @media (prefers-reduced-motion:reduce){.log li.new{animation:none;border-color:var(--accent)}}
+
+  .captures{position:sticky;top:14px;max-height:calc(100dvh - 28px);overflow-y:auto;overscroll-behavior:contain}
+  .cap-sub{font-weight:700;font-size:.92rem;color:var(--muted);margin:16px 0 8px}
+  .cap-sub:first-of-type{margin-top:4px}
+  #btnCloseCaptures{display:none;min-height:40px;padding:6px 13px;margin-inline-start:8px}
+  .capture-rail{display:none} .drawer-backdrop{display:none}
+  @media (max-width:1099px){
+    .wrap{padding-right:78px}
+    .capture-rail{display:flex;flex-direction:column;align-items:center;gap:9px;
+      position:fixed;right:0;top:0;bottom:0;width:64px;z-index:45;
+      background:linear-gradient(180deg,#0d2018,#07130e);border-left:1px solid var(--line2);
+      padding:12px 7px calc(12px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+      box-shadow:-8px 0 24px rgba(0,0,0,.45)}
+    .rail-open{position:relative;width:50px;min-height:64px;padding:7px 2px;border-radius:14px;
+      flex-direction:column;gap:3px;font-size:.72rem;font-weight:700;line-height:1.25}
+    .rail-badge{position:absolute;top:-7px;inset-inline-end:-5px;min-width:22px;height:22px;
+      border-radius:999px;background:var(--accent);color:var(--accent-ink);font-weight:700;
+      font-size:.78rem;display:grid;place-items:center;padding:0 5px;border:2px solid #07130e}
+    .rail-badge.pop{animation:badgePop .7s ease-out}
+    @keyframes badgePop{0%{transform:scale(1.65)}100%{transform:scale(1)}}
+    @media (prefers-reduced-motion:reduce){.rail-badge.pop{animation:none}}
+    .rail-thumbs{display:flex;flex-direction:column;gap:8px;overflow-y:auto;overscroll-behavior:contain;
+      width:100%;align-items:center;padding-bottom:4px;scrollbar-width:none}
+    .rail-thumbs::-webkit-scrollbar{display:none}
+    .rail-thumb{width:50px;height:50px;min-height:50px;padding:0;border-radius:12px;overflow:hidden;
+      border:2px solid var(--accent-dim);flex:none;background:#000}
+    .rail-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+    .rail-thumb.new{animation:capNew 2.4s ease-out}
+    .rail-empty{color:var(--faint);font-size:.68rem;text-align:center;line-height:1.5;writing-mode:vertical-rl}
+    .captures{display:none;position:fixed;right:0;top:0;bottom:0;z-index:60;width:min(364px,calc(100vw - 52px));
+      max-height:none;border-radius:20px 0 0 20px;border-right:none;
+      padding-bottom:calc(17px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+      box-shadow:-18px 0 44px rgba(0,0,0,.6)}
+    .captures.open{display:block;animation:drawerIn .28s ease}
+    @keyframes drawerIn{from{transform:translateX(106%)}to{transform:translateX(0)}}
+    @media (prefers-reduced-motion:reduce){.captures.open{animation:none}}
+    #btnCloseCaptures{display:inline-flex}
+    .drawer-backdrop{display:block;position:fixed;inset:0;z-index:55;background:rgba(0,0,0,.55)}
+    .drawer-backdrop[hidden]{display:none}
+  }
+
+  .panel.fs-fallback{position:fixed;inset:0;z-index:70;overflow-y:auto;border-radius:0;background:#07120d}
+  .panel:fullscreen{overflow-y:auto;background:#07120d;padding:20px}
+  .panel:fullscreen .radar-bezel{max-width:min(92vh,92vw)}
+  .panel.fs-fallback .radar-bezel{max-width:min(92vh,92vw)}
+
+  .msg{display:none;border-radius:13px;padding:12px 14px;line-height:1.75;font-size:.93rem;margin-top:12px}
+  .msg.show{display:block}
+  .msg.err{background:rgba(255,77,94,.12);border:1px solid var(--red)}
+  .msg.info{background:rgba(43,255,143,.07);border:1px solid var(--line2)}
+  .ai-status{margin-top:12px;border:1px solid var(--line);background:rgba(43,255,143,.045);border-radius:13px;
+    padding:11px 14px;line-height:1.75;font-size:.92rem;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+  .ai-status .ai-dot{width:10px;height:10px;border-radius:50%;background:var(--amber);flex:none}
+  .ai-status.ready .ai-dot{background:var(--accent)} .ai-status.failed .ai-dot{background:var(--red)}
+  .ai-status span{flex:1 1 220px} .ai-status button{min-height:40px;padding:7px 14px}
+  .ai-status button[hidden]{display:none}
+  .notice{margin-top:16px}
+  .notice ul{margin:0;padding-inline-start:20px;display:grid;gap:9px;line-height:1.9;font-size:.94rem}
+  .notice .wall{color:var(--red);font-weight:700}
+  footer.note{margin-top:18px;color:var(--muted);font-size:.88rem;line-height:1.95;text-align:center}
+  footer.note b{color:var(--ink)}
+  .lightbox{position:fixed;inset:0;background:rgba(0,0,0,.92);display:none;place-items:center;z-index:80;padding:18px}
+  .lightbox.show{display:grid}
+  .lightbox figure{margin:0;max-width:min(920px,100%);text-align:center}
+  .lightbox img{max-width:100%;max-height:72vh;border-radius:14px;border:2px solid var(--accent)}
+  .lightbox figcaption{color:#d9f5e3;margin-top:10px;line-height:1.7}
+  .lightbox .lb-actions{display:flex;gap:9px;justify-content:center;flex-wrap:wrap;margin-top:12px}
+
+  /* ---- night / stealth theme: deep-red console ---- */
+  body.stealth{
+    --bg:#0a0203; --panel:rgba(32,8,10,.86); --panel2:rgba(42,10,13,.92);
+    --ink:#ffe9e4; --muted:#d89a92; --faint:#9c665e;
+    --line:rgba(255,90,90,.18); --line2:rgba(255,110,110,.36);
+    --accent:#ff3b30; --accent2:#ff7a59; --accent-dim:#a3160f; --accent-ink:#1a0202;
+    --amber:#ffb52e; --red:#ff2020; --violet:#ff5c8a; --screen:#120202;
+    background:
+      radial-gradient(1000px 480px at 88% -8%,rgba(255,59,48,.10),transparent 60%),
+      radial-gradient(820px 460px at -5% 108%,rgba(255,122,89,.06),transparent 60%),
+      linear-gradient(rgba(255,120,110,.03) 1px,transparent 1px),
+      linear-gradient(90deg,rgba(255,120,110,.03) 1px,transparent 1px),var(--bg);
+    background-size:auto,auto,42px 42px,42px 42px,auto;}
+  body.stealth .mode-card{background:linear-gradient(155deg,rgba(52,14,16,.94),rgba(24,6,8,.94) 65%)}
+  body.stealth button.primary{background:linear-gradient(160deg,#ff5a4d,#c81e12);border-color:#c81e12;color:#fff;
+    box-shadow:0 8px 22px rgba(255,59,48,.25)}
+  body.stealth .radar-bezel{background:radial-gradient(circle at 50% 36%,#3d1214 0,#200809 55%,#100304 100%)}
+  body.stealth .cam-empty{background:radial-gradient(circle at 50% 42%,#2c0a0c 0,#120304 68%);color:#ffd9d2}
+  body.stealth .capture-rail{background:linear-gradient(180deg,#26090b,#140405)}
+  body.stealth .rail-badge{border-color:#140405}
+  body.stealth .panel.fs-fallback,body.stealth .panel:fullscreen{background:#120304}
+  .sw.g{background:var(--accent)}
+  body.stealth .mode-ico svg,body.stealth .rail-open svg,body.stealth .cam-empty svg{stroke:#ff5a4d}
+  body.stealth .mode-ico svg circle[fill],body.stealth .cam-empty svg circle[fill]{fill:#ff5a4d}
+  #btnStealth{min-height:46px;border-radius:999px}
+  #btnStealth[aria-pressed="true"]{background:rgba(255,59,48,.18);border-color:#ff3b30;color:#ffb3ab;outline:none}
+
+  /* ---- digital-follow stage (video + overlay zoom together) ---- */
+  .cam-stage{position:absolute;inset:0;transform-origin:0 0;will-change:transform}
+  .cam-stage video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+  .cam-box.drawing-line{cursor:crosshair;touch-action:none;outline:2px dashed #ff3860;outline-offset:-2px}
+
+  /* ---- intelligence tools box ---- */
+  .intel{margin-top:13px;border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:rgba(34,211,238,.04)}
+  body.stealth .intel{background:rgba(255,59,48,.05)}
+  .intel h3{margin:0 0 4px;font-size:.98rem}
+  .intel h4{margin:14px 0 2px;font-size:.92rem;color:var(--accent2)}
+  .intel .zrow{display:flex;flex-wrap:wrap;gap:6px 16px}
+  .intel .switch{min-height:42px;padding:5px 2px}
+  .intel .btnrow{margin-top:8px}
+  .intel .slider{margin-top:8px}
+  .clip-video{display:block;width:100%;aspect-ratio:4/3;background:#000;border-radius:11px;
+    border:2px solid var(--accent2);margin-top:10px}
+  .cap-note{color:var(--muted);font-size:.84rem;line-height:1.7;margin-top:8px}
+  .cap-note b{color:var(--ink)}
+</style>
+</head>
+<body>
+<!-- Captures live on the RIGHT: thumbnail rail (narrow screens) -->
+<div class="capture-rail" id="captureRail" aria-label="الالتقاطات على الجانب الأيمن">
+  <button class="rail-open" id="btnOpenCaptures" aria-expanded="false" aria-controls="capturesPanel" aria-label="فتح لوحة الالتقاطات من اليمين">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2bff8f" stroke-width="1.7" aria-hidden="true"><rect x="2.5" y="6" width="13" height="12" rx="2.5"/><path d="M15.5 10.5 L21.5 7.5 V16.5 L15.5 13.5"/><circle cx="9" cy="12" r="2.6"/></svg>
+    الالتقاطات
+    <span class="rail-badge mono" id="railBadge">0</span>
+  </button>
+  <div class="rail-thumbs" id="railThumbs"><span class="rail-empty" id="railEmpty">صور الأجسام الملتقطة تظهر هنا</span></div>
+</div>
+<div class="drawer-backdrop" id="drawerBackdrop" hidden></div>
+
+<div class="wrap">
+  <div class="topbar">
+    <span class="rule-chip"><b>المتحرّك فقط</b> يُلتقط وينبّه بصوت عالٍ — <span class="amb">الثابت</span> مربع مراقبة صامت حتى يتحرك</span>
+    <div class="status" role="status"><span class="dot" id="statusDot"></span><span id="statusText">النظام في وضع الاستعداد — اختر طريقة البدء</span></div>
+    <button id="btnStealth" aria-pressed="false" title="وضع ليلي أحمر عميق يحفظ الرؤية الليلية">🌙 الوضع الليلي المتخفي</button>
+  </div>
+
+  <div class="modes">
+    <section class="mode-card" id="cardSweep" aria-label="البدء عبر الرادار">
+      <div class="mode-head">
+        <div class="mode-ico" aria-hidden="true">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#2bff8f" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12 L18.5 5.5"/><circle cx="8.5" cy="15" r="1.5" fill="#2bff8f" stroke="none"/></svg>
+        </div>
+        <div><h2>البدء عبر الرادار</h2><div class="sub">مسح بتحريك الهاتف — بوصلة حقيقية</div></div>
+      </div>
+      <p>امسك الهاتف و<b>دوّره ببطء حولك مثل الرادار</b>. يستخدم النظام بوصلة هاتفك الحقيقية، وكل جسم <b>يتحرك فعلاً</b> يُرسم على الرادار <b>في اتجاهه الحقيقي</b> مع صوت عالٍ وصورة حقيقية له على اليمين، أما الثابت فيبقى عليه مربع مراقبة هادئ بلا صوت حتى يتحرك.</p>
+      <span class="mode-live"><i></i> يعمل الآن — دوّر الهاتف ببطء للمسح</span>
+      <button class="primary" id="btnStartSweep">▶ البدء عبر الرادار</button>
+    </section>
+
+    <section class="mode-card" id="cardLive" aria-label="البدء عبر الكاميرا الحية">
+      <div class="mode-head">
+        <div class="mode-ico" aria-hidden="true">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#22d3ee" stroke-width="1.6"><rect x="2.5" y="6" width="13" height="12" rx="2.5"/><path d="M15.5 10.5 L21.5 7.5 V16.5 L15.5 13.5"/><circle cx="9" cy="12" r="2.6"/></svg>
+        </div>
+        <div><h2>البدء عبر الكاميرا الحية</h2><div class="sub">كاميرا ثابتة — مراقبة مستمرة</div></div>
+      </div>
+      <p>ثبّت الهاتف ووجّه الكاميرا نحو باب أو شارع أو السماء. الجسم الثابت يوضع عليه <b>مربع مراقبة</b> فقط بلا صوت، فإذا تحرك — إنسان يمشي، باب يُفتح، طائر أو طيّارة قريبة تعبر — تبعه المربع وصدر <b>صوت إنذار عالٍ</b> والتُقطت صورته الحقيقية لحظة بدء حركته.</p>
+      <span class="mode-live"><i></i> يعمل الآن — الكاميرا تراقب المشهد</span>
+      <button class="primary" id="btnStartLive">▶ البدء عبر الكاميرا الحية</button>
+    </section>
+  </div>
+
+  <div class="alarm-banner" id="alarmBanner" role="alert">
+    <span class="alarm-title">إنذار رصد</span>
+    <span class="alarm-text" id="alarmText">تم رصد حركة.</span>
+    <button class="danger" id="btnAck">تأكيد وإيقاف الإنذار</button>
+    <button id="btnMuteBanner">كتم الصوت</button>
+  </div>
+
+  <div class="grid">
+    <section class="panel captures" id="capturesPanel" aria-label="الالتقاطات وسجل الرصد على الجانب الأيمن">
+      <h2>الالتقاطات <span class="tag" id="logCount">0 حدث</span><button id="btnCloseCaptures" aria-label="إغلاق لوحة الالتقاطات">✕ إغلاق</button></h2>
+      <p class="hint" style="margin:0 0 6px">صور الأجسام <b>المتحركة فقط</b> تظهر هنا على اليمين فور التقاطها — الثابت بلا صورة وبلا صوت حتى يتحرك. اضغط الصورة للتكبير والتنزيل والمشاركة، واضغط الجسم لعرض تفاصيله وقفل التتبّع عليه.</p>
+      <div class="cap-sub">الأجسام المرصودة الآن</div>
+      <div class="targets" id="targetList" aria-live="polite"></div>
+      <div class="lock-info" id="lockInfo" hidden></div>
+      <div class="cap-sub">معرض صور الالتقاطات وسجل الرصد</div>
+      <ul class="log" id="log">
+        <li class="empty" id="logEmpty">لا التقاطات بعد — الثابت يظهر عليه مربع مراقبة فقط، وأول جسم يتحرك فعلاً تظهر صورته الحقيقية هنا على اليمين مع صوت التنبيه.</li>
+      </ul>
+      <div class="btnrow" style="margin-top:12px">
+        <button id="btnReport">📄 تنزيل تقرير الجلسة</button>
+        <button id="btnClearLog">مسح السجل والمعرض</button>
+      </div>
+      <p class="hint">التقرير ملف HTML يُبنى من جلستك الفعلية: الالتقاطات وصورها المختومة، عبور خط المحيط، تنبيهات البقاء، المناطق، والخط الزمني. يُنزَّل على جهازك فقط.</p>
+    </section>
+
+    <div class="main-col">
+      <section class="panel" id="radarPanel" aria-label="شاشة الرادار">
+        <h2>شاشة الرادار <span class="tag" id="radarTag">مجال الكاميرا ±60°</span>
+          <button class="hbtn" id="btnFullscreen">⛶ ملء الشاشة</button></h2>
+        <div class="radar-bezel">
+          <canvas id="radar" width="640" height="640" aria-label="رادار دائري يعرض الأهداف المتحركة المرصودة ومساراتها واتجاهاتها — اضغط نقطة جسم لعرض تفاصيله"></canvas>
+          <div class="alert-flash" id="alertFlash"></div>
+        </div>
+        <div class="legend">
+          <span><i class="sw g"></i> جسم يتحرك — التُقط ونبّه</span>
+          <span><i class="sw watch"></i> جسم ثابت — مربع مراقبة فقط، بلا صوت</span>
+          <span><i class="sw a"></i> اتجاه الهاتف الآن (وضع الرادار)</span>
+          <span><i class="sw w"></i> قطاع رؤية الكاميرا</span>
+        </div>
+        <div class="stats">
+          <div class="stat"><b class="mono" id="statTargets">0</b><span>أجسام على الرادار</span></div>
+          <div class="stat"><b class="mono" id="statEvents">0</b><span>أحداث رصد</span></div>
+          <div class="stat"><b class="mono" id="statHeading">—</b><span id="statHeadingLabel">اتجاه المسح</span></div>
+          <div class="stat"><b class="mono" id="statFps">—</b><span>إطارات التحليل / ثانية</span></div>
+        </div>
+        <div class="meter-wrap">
+          <div class="row"><span>مستوى الحركة في المشهد</span><span class="mono" id="motionPct">0%</span></div>
+          <div class="meter"><i id="motionBar"></i></div>
+        </div>
+        <div class="sess-title">إحصائيات الجلسة — من رصد جهازك الفعلي</div>
+        <div class="stats" style="margin-top:8px">
+          <div class="stat"><b class="mono" id="statCaptured">0</b><span>أجسام ملتقطة</span></div>
+          <div class="stat am"><b class="mono" id="statAlerts">0</b><span>تنبيهات صوتية</span></div>
+          <div class="stat cy"><b class="mono" id="statWatch">0</b><span>أجسام تحت المراقبة</span></div>
+          <div class="stat cy"><b class="mono" id="statDuration">00:00</b><span>مدة الجلسة</span></div>
+        </div>
+        <div class="timeline" aria-label="الخط الزمني للالتقاطات">
+          <div class="tl-head"><span>الخط الزمني للالتقاطات</span><span class="mono" id="tlRange">—</span></div>
+          <div class="tl-track" id="tlTrack"><div class="tl-empty" id="tlEmpty">لا التقاطات بعد في هذه الجلسة</div></div>
+          <div class="tl-times" id="tlTimes"></div>
+        </div>
+        <p class="hint" style="margin-top:10px">اضغط نقطة جسم على الرادار أو مربعه على الكاميرا لعرض تفاصيله الحقيقية: صورته واتجاهه وسرعته التقديرية ومساره. السهم خلف النقطة اتجاه حركته، والخط خلفها مسارها الفعلي.</p>
+      </section>
+
+      <section class="panel detail" id="detailPanel" aria-label="تفاصيل الجسم المحدد" hidden>
+        <h2>تفاصيل الجسم <button class="hbtn" id="btnDetailClose">✕ إغلاق</button></h2>
+        <div class="detail-top">
+          <img id="detailImg" alt="صورة الجسم الحقيقية من الكاميرا" title="اضغط للتكبير" />
+          <div>
+            <div class="d-title" id="detailTitle">—</div>
+            <div class="d-state" id="detailState">—</div>
+            <p class="hint" id="detailNote"></p>
+          </div>
+        </div>
+        <div class="detail-grid" id="detailGrid"></div>
+        <div class="detail-trail-wrap">
+          <canvas id="detailTrail" width="264" height="264" aria-label="مسار الجسم الحقيقي على الرادار"></canvas>
+          <p class="hint" style="flex:1 1 180px">المسار: مواضع الجسم الحقيقية المتعاقبة على الرادار (الاتجاه والمدى النسبي التقديري). النقطة المضيئة موضعه الحالي.</p>
+        </div>
+        <div class="detail-actions">
+          <button id="btnDetailEnlarge">تكبير الصورة</button>
+          <button id="btnDetailDownload">تنزيل الصورة</button>
+          <button id="btnDetailShare">مشاركة الصورة</button>
+          <button id="btnDetailFollow" aria-pressed="false">🎯 تتبّع رقمي مقفل على هذا الجسم</button>
+        </div>
+      </section>
+    </div>
+
+    <div class="side">
+      <section class="panel" aria-label="معاينة الكاميرا">
+        <h2>الكاميرا الحية <span class="tag" id="camTag">متوقفة</span></h2>
+        <div class="cam-box" id="camBox">
+          <div class="cam-stage" id="camStage">
+            <video id="video" playsinline muted autoplay></video>
+            <canvas id="overlay"></canvas>
+          </div>
+          <span class="cam-live"><i></i> مباشر — تحليل حركة</span>
+          <span class="cam-heading mono" id="camHeading">—°</span>
+          <div class="cam-empty">
+            <div>
+              <svg width="54" height="54" viewBox="0 0 24 24" fill="none" stroke="#2bff8f" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="M12 12 L18.5 5.5"/><circle cx="16" cy="15.5" r="1.4" fill="#2bff8f" stroke="none"/></svg>
+              <p>اختر «البدء عبر الرادار» للمسح بتحريك الهاتف، أو «البدء عبر الكاميرا الحية» للمراقبة الثابتة، واسمح باستخدام الكاميرا.</p>
+            </div>
+          </div>
+        </div>
+        <div class="zones" aria-label="مناطق المراقبة والتنبيه">
+          <h3>مناطق المراقبة — التنبيه حسب المنطقة</h3>
+          <p class="hint">اختر أين يصدر الصوت عند بدء حركة جسم. الالتقاط والصورة يحدثان دائماً، والصوت يتبع منطقته. المنطقة المرسومة تتقدّم على شريطي السماء والأرض.</p>
+          <div class="zrow">
+            <label class="switch"><input type="checkbox" id="zoneSky" checked /><span>تنبيه السماء<small>أعلى المشهد — طائر / طيّارة</small></span></label>
+            <label class="switch"><input type="checkbox" id="zoneGround" checked /><span>تنبيه الأرض<small>أسفل المشهد — باب / إنسان</small></span></label>
+            <label class="switch"><input type="checkbox" id="zoneCustom" checked /><span>تنبيه المنطقة المرسومة<small>داخل المستطيل البنفسجي</small></span></label>
+          </div>
+          <div class="btnrow">
+            <button id="btnDrawZone">✏ رسم منطقة على الكاميرا</button>
+            <button id="btnClearZone" disabled>مسح المنطقة المرسومة</button>
+          </div>
+          <p class="hint" id="zoneMsg">لا منطقة مرسومة بعد — اضغط «رسم منطقة» ثم اسحب إصبعك على صورة الكاميرا حول الباب أو النافذة مثلاً.</p>
+        </div>
+        <div class="intel" aria-label="أدوات استخباراتية متقدمة">
+          <h3>أدوات استخباراتية متقدمة — كلها من بيانات جهازك الحقيقية</h3>
+
+          <h4>خط المحيط — تنبيه عبور</h4>
+          <p class="hint">ارسم خطاً على صورة الكاميرا (مدخل، ممر، حدّ منطقة). إذا عبره جسم متتبَّع يتحرك فعلاً صدر <b>إنذار عبور مميّز</b> والتُقطت صورته وسُجّل اتجاه العبور. يعمل في وضع الكاميرا الحية الثابتة فقط، لأن المشهد في وضع الرادار يتحرك مع الهاتف فلا يُحتسب عبوراً.</p>
+          <div class="btnrow">
+            <button id="btnDrawLine">✏ رسم خط المحيط</button>
+            <button id="btnClearLine" disabled>مسح خط المحيط</button>
+          </div>
+          <p class="hint" id="lineMsg">لا خط محيط بعد — شغّل الكاميرا الحية ثم اضغط «رسم خط المحيط» واسحب إصبعك عبر المدخل الذي تريد حراسته.</p>
+
+          <h4>كشف البقاء الطويل داخل منطقة</h4>
+          <p class="hint">إذا بقي جسم متتبَّع داخل منطقة المراقبة المرسومة (أو شريطي السماء/الأرض إن لم ترسم منطقة) أطول من المدة التي تختارها، صدر تنبيه بقاء والتُقطت صورته مرة واحدة لكل بقاء. يعتمد على بقاء الجسم متتبَّعاً فعلاً — نموذج التعرّف يساعد على إبقاء الجسم الثابت تحت المراقبة.</p>
+          <label class="switch"><input type="checkbox" id="loiterToggle" checked /><span>تفعيل تنبيه البقاء الطويل</span></label>
+          <div class="slider">
+            <label for="loiterSecs">مدة البقاء قبل التنبيه <output id="loiterOut">20 ثانية</output></label>
+            <input type="range" id="loiterSecs" min="10" max="120" step="5" value="20" />
+          </div>
+          <p class="hint" id="loiterMsg">لا جسم يتراكم عليه وقت بقاء الآن.</p>
+
+          <h4>خريطة حرارة الحركة وأسهم التدفق البصري</h4>
+          <p class="hint">خريطة الحرارة تتراكم من حركة مشهدك الحقيقية طوال الجلسة (الأحمر = أكثر موضع تحرّك). أسهم التدفق متجهات حركة حقيقية بمطابقة كتل الصورة بين الإطارات، وطول السهم مضخّم للعرض فقط.</p>
+          <div class="zrow">
+            <label class="switch"><input type="checkbox" id="heatToggle" /><span>إظهار خريطة الحرارة</span></label>
+            <label class="switch"><input type="checkbox" id="flowToggle" /><span>إظهار أسهم التدفق البصري</span></label>
+          </div>
+          <div class="btnrow"><button id="btnClearHeat">تصفير خريطة الحرارة</button></div>
+
+          <h4>التتبّع الرقمي المقفل</h4>
+          <p class="hint">اقفل على جسم متتبَّع فتُكبَّر صورة الكاميرا رقمياً وتتحرك مع مربعه الحقيقي. التكبير الرقمي لا يخلق تفاصيل جديدة، بل يقصّ من الصورة الحقيقية نفسها.</p>
+          <div class="btnrow">
+            <button id="btnFollow" aria-pressed="false">🎯 قفل التتبّع على الجسم المحدد</button>
+          </div>
+          <div class="slider">
+            <label for="followZoom">قوة التكبير الرقمي <output id="followZoomOut">220%</output></label>
+            <input type="range" id="followZoom" min="150" max="350" step="10" value="220" />
+          </div>
+          <p class="hint" id="followMsg">اضغط جسماً على الرادار أو الكاميرا لتحديده، ثم اقفل التتبّع عليه.</p>
+
+          <h4>مقطع فيديو مع كل التقاط</h4>
+          <label class="switch"><input type="checkbox" id="clipToggle" checked /><span>تسجيل مقطع قصير حول كل التقاط<small>يُسجَّل من كاميرتك الحقيقية ويبقى مرتبطاً ببطاقة كل التقاط للتشغيل والتنزيل طوال الجلسة. المقاطع غير المرتبطة بالتقاط تُحذف، ولا يُرفع شيء لأي خادم</small></span></label>
+          <p class="hint" id="clipMsg">سيُتحقق من دعم متصفحك لتسجيل الفيديو عند بدء التشغيل، وسيُعلن هنا بصراحة إن لم يدعمه.</p>
+
+          <h4>ختم الالتقاط: الوقت والاتجاه والموقع</h4>
+          <p class="hint">كل صورة ملتقطة تُختم بالوقت الحقيقي، وباتجاه البوصلة الحقيقي في وضع الرادار. إحداثيات GPS لا تُضاف إلا إذا منحت إذن الموقع بنفسك — بلا إذن لا توجد إحداثيات ولا تُختلق.</p>
+          <div class="btnrow"><button id="btnGps" aria-pressed="false">📍 تفعيل ختم موقع GPS</button></div>
+          <p class="hint" id="gpsMsg">ختم GPS غير مفعّل — الالتقاطات تُختم بالوقت والاتجاه فقط، وبدون أي إحداثيات.</p>
+        </div>
+        <div class="ai-status" id="aiStatus">
+          <i class="ai-dot" aria-hidden="true"></i>
+          <span id="aiStatusText">نموذج التعرّف على الأجسام (COCO-SSD): سيُحمَّل ويعمل على جهازك عند البدء. حتى يجهز، يعمل كشف الحركة الحقيقي وحده.</span>
+          <button id="btnAiRetry" hidden>إعادة تحميل النموذج</button>
+        </div>
+        <div class="msg" id="msgBox" role="alert"></div>
+      </section>
+
+      <section class="panel" id="sensorPanel" aria-label="مستشعرات الهاتف">
+        <h2>بوصلة وحركة الهاتف <span class="tag">مستشعرات حقيقية</span></h2>
+        <div class="sensor">
+          <div class="big mono" id="headingBig">—°</div>
+          <div class="src" id="headingSrc">فعّل «البدء عبر الرادار» واسمح بمستشعرات الحركة والاتجاه، وسيظهر هنا الاتجاه الحقيقي الذي يواجهه هاتفك.</div>
+        </div>
+        <div class="meter-wrap">
+          <div class="row"><span>حركة الهاتف الآن</span><span class="mono" id="phoneMotionPct">0%</span></div>
+          <div class="meter"><i id="phoneMotionBar"></i></div>
+        </div>
+        <p class="hint" id="tiltHint">ميلان الهاتف: —</p>
+        <div class="btnrow" style="margin-top:10px">
+          <button id="btnCalibrate" disabled>تصفير الاتجاه عند وضعي الحالي</button>
+        </div>
+      </section>
+
+      <section class="panel" aria-label="التحكم">
+        <h2>التحكم والصوت</h2>
+        <div class="controls">
+          <div class="btnrow">
+            <button class="danger" id="btnStop" disabled>■ إيقاف النظام</button>
+            <button id="btnFlip">تبديل الكاميرا (أمامية / خلفية)</button>
+            <button id="btnTorch" disabled>🔦 الفلاش</button>
+            <button id="btnSnap" disabled>حفظ لقطة</button>
+          </div>
+          <p class="hint" id="torchMsg">الفلاش يعمل فقط إذا دعمته كاميرا جهازك ومتصفحك — سيُعلن هنا بصراحة إن لم يدعمه.</p>
+          <label class="switch">
+            <input type="checkbox" id="lowLightToggle" />
+            <span>تعزيز الإضاءة المنخفضة<small>رفع سطوع وتباين حقيقي على المعاينة وعلى تحليل الحركة والصور الملتقطة — مفيد ليلاً أو في غرفة مظلمة</small></span>
+          </label>
+          <div class="slider">
+            <label for="volume">مستوى صوت الإنذار <output id="volumeOut">100%</output></label>
+            <input type="range" id="volume" min="10" max="100" value="100" />
+            <p class="hint">الصوت مضبوط على أعلى مستوى آمن عبر مضخّم ومحدِّد صوت. كل جسم يبدأ الحركة يصدر عنه إنذار عالٍ فوراً (ما لم تُغلق تنبيه منطقته)، والثابت لا يصدر عنه أي صوت. إذا بقي الصوت منخفضاً فارفع صوت الجهاز وتأكد أن وضع الصامت غير مفعّل.</p>
+          </div>
+          <div class="btnrow">
+            <button id="btnTestSound">🔊 اختبار الصوت بأعلى مستوى</button>
+          </div>
+          <div class="slider">
+            <label for="sens">حساسية كشف الحركة <output id="sensOut">40</output></label>
+            <input type="range" id="sens" min="5" max="100" value="40" />
+            <p class="hint">الحساسية مضبوطة افتراضياً على مستوى صارم يناسب هاتفاً باليد: اهتزاز اليد وضجيج الكاميرا لا يصنعان أهدافاً. ارفعها فقط لرصد جسم صغير بعيد مثل طائر، واخفضها داخل غرفة. في وضع الرادار دوّر الهاتف ببطء.</p>
+            <div class="presets" role="group" aria-label="إعدادات حساسية جاهزة">
+              <button data-sens="65" aria-pressed="false">سماء بعيدة — طائر / طيّارة</button>
+              <button data-sens="40" aria-pressed="true">متوازن</button>
+              <button data-sens="25" aria-pressed="false">قريب / داخل غرفة — باب / إنسان</button>
+            </div>
+          </div>
+          <div class="btnrow">
+            <button id="btnCalibrateSens">🎯 معايرة الحساسية تلقائياً من ضجيج المشهد</button>
+          </div>
+          <p class="hint" id="calibMsg">المعايرة تقيس أرضية ضجيج كاميرتك الحقيقية في المشهد الحالي ثم تضبط الحساسية عليها. ثبّت الهاتف نحو مشهد هادئ واضغطها أثناء التشغيل.</p>
+          <div class="slider">
+            <label for="sweepSpeed">سرعة دوران المسح (الكاميرا الحية) <output id="sweepOut">45°/ث</output></label>
+            <input type="range" id="sweepSpeed" min="10" max="140" value="45" />
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="alertToggle" />
+            <span>تكرار الإنذار حتى التأكيد<small>الافتراضي: صوت عالٍ واحد عند بدء حركة كل جسم، بلا تكرار ما دام يتحرك، والثابت لا ينبّه أبداً. فعّل هذا الخيار فقط إذا أردت تكرار الصوت والاهتزاز حتى تؤكّد الرصد أو يتوقف الجسم. لا يوجد تعليق صوتي</small></span>
+          </label>
+          <label class="switch">
+            <input type="checkbox" id="muteToggle" />
+            <span>كتم الصوت<small>يكتم صوت الإنذار بالكامل، ويبقى الوميض والاهتزاز وشريط الإنذار</small></span>
+          </label>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <section class="panel notice" aria-label="حدود الرصد الحقيقية">
+    <h2>حدود الرصد — بصراحة، بدون وهم</h2>
+    <ul>
+      <li><b>كل ما في هذا التطبيق حقيقي:</b> لا وضع تجريبي ولا أهداف محاكاة. كل نقطة على الرادار جسم رصدته كاميرا جهازك فعلاً: الأخضر يتحرك فالتُقطت صورته في المعرض مقصوصة من إطار الكاميرا لحظة بدء حركته، والكهرماني ثابت تحت مربع مراقبة فقط بلا صورة وبلا صوت، وتسمية نوعه (إنسان، طائر، طيّارة…) تأتي فقط من نموذج تعرّف يعمل على جهازك مع ثقته الحقيقية — وما لا يعرفه النموذج يبقى «جسم متحرّك — لم يُصنَّف». إحصائيات الجلسة والخط الزمني محسوبان من التقاطات جهازك الفعلية فقط.</li>
+      <li><b>وضع الرادار:</b> الاتجاه يأتي من بوصلة هاتفك الحقيقية (مستشعر الاتجاه). دقّة البوصلة تعتمد على جهازك وتتأثر بالمغناطيس والمعادن القريبة؛ وإذا لم تتوفر بوصلة مطلقة يستخدم النظام الدوران النسبي من اتجاه البدء ويعلن ذلك صراحة في لوحة المستشعرات. الأجسام المرصودة تبقى على الرادار في اتجاهها نحو ٤٥ ثانية ثم تختفي تدريجياً إن لم تُرصد مجدداً.</li>
+      <li><span class="wall">الرؤية عبر الجدار غير ممكنة.</span> كاميرا الهاتف ترى الضوء فقط، والجدار يحجب الضوء. الرؤية عبر الجدران تحتاج عتاد رادار خاصاً (وحدات UWB بهوائيات ومعالجة إشارة) لا يملكه الهاتف ولا يستطيع المتصفح الوصول إليه، وكذلك لا يستطيع المتصفح الوصول إلى راديو محوّل WiFi. لن تظهر أي نقاط مختلَقة خلف الجدران.</li>
+      <li><b>متحرّك فقط يُلتقط ويُنبَّه:</b> الجسم الثابت — إنسان واقف، سيارة متوقفة، باب مغلق — يوضع عليه مربع مراقبة كهرماني على الكاميرا فقط، بلا صوت وبلا صورة في المعرض. فإذا بدأ يتحرك فعلاً — إزاحة حقيقية مستمرة لمكانه عبر عدة إطارات، لا اهتزاز يد ولا ضجيج كاميرا ولا تغيّر إضاءة — تبعه المربع وتحول للأخضر والتُقطت صورته وصدر الصوت العالي مرة واحدة لكل موجة حركة (ما لم تُغلق تنبيه منطقته من مناطق المراقبة)؛ وإذا توقف عاد مربع مراقبة هادئاً، ولا ينبّه مجدداً إلا إذا تحرك من جديد. وقد يُلتقط أيضاً غيم أو غصن أو ظل يتحرك فعلاً، لأنها حركة حقيقية في المشهد — والصورة في المعرض تُريك ما رصده.</li>
+      <li><b>الأدوات المتقدمة وحدودها بصراحة:</b> خط المحيط والبقاء الطويل يُحسبان في مستوى صورة الكاميرا من مواضع الأجسام المتتبَّعة فعلاً، ويعملان في وضع الكاميرا الحية الثابتة فقط — تدوير الهاتف في وضع الرادار لا يصنع عبوراً. خريطة الحرارة تراكم حقيقي لنشاط الحركة في إطاراتك، وأسهم التدفق البصري متجهات بمطابقة كتل الصورة بين إطارين متتاليين وطولها مضخّم للعرض. التتبّع الرقمي قصّ وتكبير من الصورة الحقيقية ولا يضيف تفاصيل. مقطع الفيديو تسجيل حقيقي من كاميرتك حول لحظة الالتقاط حيث يدعم المتصفح التسجيل، ويُعلن التطبيق إن لم يدعمه. ختم GPS يظهر فقط بإذنك الصريح وبدقّته الحقيقية المعلنة، وبدون إذن لا إحداثيات إطلاقاً. تقرير الجلسة يُبنى ويُنزَّل على جهازك فقط.</li>
+      <li>المدى والسرعة على الرادار تقديران نسبيان من موضع الجسم وحركته في الصورة، وليسا قياس مسافة أو سرعة حقيقياً بالمتر. الفيديو يُحلَّل على جهازك فقط ولا يُرفع إلى أي خادم؛ الشيء الوحيد الذي يُنزَّل من الإنترنت هو نموذج التعرّف عند أول تشغيل. الفلاش والمشاركة يعملان فقط حيث يدعمهما جهازك ومتصفحك، ويُعلن التطبيق ذلك بصراحة.</li>
+    </ul>
+  </section>
+
+  <footer class="note">
+    <b>طريقة الاستخدام:</b> «البدء عبر الرادار» — دوّر الهاتف ببطء حولك وامسح المكان. «البدء عبر الكاميرا الحية» — ثبّت الهاتف وراقب مشهداً واحداً، وارسم منطقة حول الباب إن أردت تنبيهاً خاصاً بها. اضغط أي جسم على الرادار أو الكاميرا لعرض تفاصيله وصورته ومساره.<br />
+    ارسم خط محيط عبر مدخل، واضبط تنبيه البقاء، واقفل التتبّع الرقمي على أي جسم. ارفع صوت الجهاز لأعلى مستوى لتسمع الإنذار كما يجب.
+  </footer>
+</div>
+
+<div class="lightbox" id="lightbox" role="dialog" aria-label="صورة الجسم الملتقطة">
+  <figure>
+    <img id="lightboxImg" alt="صورة الجسم الملتقطة من الكاميرا" />
+    <figcaption id="lightboxCap"></figcaption>
+    <div class="lb-actions">
+      <button id="btnLightboxDownload">تنزيل الصورة</button>
+      <button id="btnLightboxShare">مشاركة الصورة</button>
+      <button id="btnLightboxClose">إغلاق</button>
+    </div>
+  </figure>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js"></script>
+<script>
+/*CORE-START*/
+/* ===== RadarCore: strict real-motion detection =====
+   Pure logic, no DOM. The page feeds grayscale camera frames in;
+   synthetic-frame tests feed the exact same code offline.
+   Rules that keep a stationary scene silent:
+   - global camera-shake compensation (dominant shift estimated and
+     subtracted) + exposure-offset compensation + a 1px neighbourhood
+     tolerance, so hand shake / lighting drift is not "motion";
+   - adaptive noise threshold from the frame's own median difference;
+   - tiny clusters never become bodies; nearby clusters merge into one;
+   - hard cap of 8 simultaneous bodies; one-to-one tracking;
+   - a body starts as a quiet WATCH box (no capture, no sound) and is
+     promoted to MOVING only after sustained, coherent displacement of
+     its centre over multiple frames. Motion energy alone never alerts.
+   - scene-change guard suppresses target creation/promotion outright
+     during shake, fast pans and lighting jumps. */
+var RadarCore = (function(){
+  "use strict";
+  var AW = 128, AH = 96;          // analysis frame
+  var GW = 64, GH = 48;           // motion cells (2x2 analysis px)
+  var MAX_TARGETS = 8;
+  var FOV = 60;
+  function clamp(v, a, b){ return v < a ? a : (v > b ? b : v); }
+  function norm360(a){ return ((a % 360) + 360) % 360; }
+  function angDiff(a, b){ var d = norm360(a - b); return d > 180 ? d - 360 : d; }
+
+  function createDetector(opts){
+    opts = opts || {};
+    var D = {
+      targets: [], pending: [], nextId: 1,
+      sensitivity: 40,
+      prev: null, prevMean: 0, hist: [],
+      cumX: 0, cumY: 0, lastT: 0,
+      captureTimes: [], lastGlobalCapture: -100000,
+      guardUntil: 0, activeFraction: 0,
+      shiftX: 0, shiftY: 0, threshold: 0, guardReason: ""
+    };
+    var P = {};
+    function deriveParams(){
+      var s = clamp(D.sensitivity, 5, 100);
+      P.baseThresh = 30 - s * 0.2;                    // 25->25, 40->22, 65->17
+      P.minCells = Math.max(5, Math.round(20 - s * 0.2)); // 25->15, 40->12, 65->7
+      P.travel = 0.062 - s * 0.0003;                  // 25->.055, 40->.050, 65->.043
+      P.immediateCells = Math.max(20, P.minCells * 2.4);
+    }
+    D.setSensitivity = function(v){ D.sensitivity = Number(v) || 40; deriveParams(); };
+    D.setSensitivity(opts.sensitivity || 40);
+
+    D.reset = function(){
+      D.targets = []; D.pending = [];
+      D.prev = null; D.hist = []; D.cumX = 0; D.cumY = 0;
+      D.captureTimes = []; D.lastGlobalCapture = -100000;
+      D.guardUntil = 0; D.activeFraction = 0; D.guardReason = "";
+    };
+
+    function resizeBlur(gray, W, H){
+      var out = new Float32Array(AW * AH);
+      var sx = W / AW, sy = H / AH;
+      for (var y = 0; y < AH; y++){
+        var y0 = Math.floor(y * sy), y1 = Math.max(y0 + 1, Math.floor((y + 1) * sy));
+        for (var x = 0; x < AW; x++){
+          var x0 = Math.floor(x * sx), x1 = Math.max(x0 + 1, Math.floor((x + 1) * sx));
+          var sum = 0, n = 0;
+          for (var yy = y0; yy < y1 && yy < H; yy++)
+            for (var xx = x0; xx < x1 && xx < W; xx++){ sum += gray[yy * W + xx]; n++; }
+          out[y * AW + x] = n ? sum / n : 0;
+        }
+      }
+      var blurred = new Float32Array(AW * AH);
+      for (var by = 0; by < AH; by++){
+        for (var bx = 0; bx < AW; bx++){
+          var s2 = 0, n2 = 0;
+          for (var dy = -1; dy <= 1; dy++){
+            var py = by + dy; if (py < 0 || py >= AH) continue;
+            for (var dx = -1; dx <= 1; dx++){
+              var px = bx + dx; if (px < 0 || px >= AW) continue;
+              s2 += out[py * AW + px]; n2++;
+            }
+          }
+          blurred[by * AW + bx] = s2 / n2;
+        }
+      }
+      return blurred;
+    }
+    function frameMean(f){
+      var sum = 0, n = 0;
+      for (var i = 0; i < f.length; i += 4){ sum += f[i]; n++; }
+      return sum / n;
+    }
+    /* Dominant global shift: cur(x,y) ~= prev(x-sx, y-sy).
+       Capped differences make the estimate robust to a moving body. */
+    function estimateShift(cur, prev){
+      function score(sx, sy){
+        var sum = 0, n = 0;
+        for (var y = 8; y < AH - 8; y += 3){
+          for (var x = 8; x < AW - 8; x += 3){
+            var d = Math.abs(cur[y * AW + x] - prev[(y - sy) * AW + (x - sx)]);
+            sum += d > 30 ? 30 : d; n++;
+          }
+        }
+        return sum / n;
+      }
+      var bestX = 0, bestY = 0, best = score(0, 0);
+      for (var sy = -8; sy <= 8; sy += 2)
+        for (var sx = -10; sx <= 10; sx += 2){
+          if (!sx && !sy) continue;
+          var sc = score(sx, sy);
+          if (sc < best - 0.55){ best = sc; bestX = sx; bestY = sy; }
+        }
+      for (var ry = bestY - 1; ry <= bestY + 1; ry++)
+        for (var rx = bestX - 1; rx <= bestX + 1; rx++){
+          var sc2 = score(rx, ry);
+          if (sc2 < best - 0.25){ best = sc2; bestX = rx; bestY = ry; }
+        }
+      return { x: bestX, y: bestY };
+    }
+    /* Difference tolerant to +-1px residual shake: a pixel is motion
+       only if it differs from EVERY nearby pixel of the other frame. */
+    function tolerantDiff(cur, other, x, y, shiftX, shiftY, offset){
+      var v = cur[y * AW + x] - offset;
+      var best = 1e9;
+      for (var dy = -1; dy <= 1; dy++){
+        var oy = y - shiftY + dy;
+        if (oy < 0) oy = 0; else if (oy >= AH) oy = AH - 1;
+        for (var dx = -1; dx <= 1; dx++){
+          var ox = x - shiftX + dx;
+          if (ox < 0) ox = 0; else if (ox >= AW) ox = AW - 1;
+          var d = Math.abs(v - other[oy * AW + ox]);
+          if (d < best) best = d;
+        }
+      }
+      return best;
+    }
+
+    function bearingFor(nx, env){
+      var rel = (nx - 0.5) * 2 * FOV;
+      if (env && env.mode === "sweep" && env.heading !== null && env.heading !== undefined)
+        return norm360(env.heading + rel);
+      return rel;
+    }
+    function inView(t, env){
+      if (!env || env.mode !== "sweep" || env.heading === null || env.heading === undefined)
+        return true;
+      return Math.abs(angDiff(t.bearing, env.heading)) <= FOV + 12;
+    }
+    function displacement(t, env){
+      var dx = (env && env.mode === "sweep" && env.heading !== null && env.heading !== undefined)
+        ? angDiff(t.bearing, t.anchorBearing) / (2 * FOV)
+        : t.smoothNx - t.anchorNx;
+      var dy = t.smoothNy - t.anchorNy;
+      return Math.hypot(dx, dy * 0.85);
+    }
+    function setAnchor(t, now){
+      t.anchorNx = t.smoothNx; t.anchorNy = t.smoothNy;
+      t.anchorBearing = t.bearing;
+      t.anchorArea = t.box ? t.box.w * t.box.h : 0;
+      t.anchorSince = now;
+      t.pathLen = 0; t.promoStreak = 0; t.areaStreak = 0;
+      t.motionObs = 0; t.mAnchorNx = null; t.mAnchorNy = null; t.mPathLen = 0;
+    }
+    function newTarget(nx, ny, box, cells, meanRatio, now, env, source, born, anchorNx, anchorNy){
+      var t = {
+        id: D.nextId++, nx: nx, ny: ny, smoothNx: nx, smoothNy: ny,
+        relBearing: (nx - 0.5) * 2 * FOV, bearing: bearingFor(nx, env),
+        range: 0.14 + (1 - ny) * 0.82,
+        vx: 0, vy: 0, box: box, boxSource: source,
+        sizeCells: cells, meanRatio: meanRatio,
+        label: null, labelScore: 0,
+        state: "watch", stateSince: now, stillSince: 0,
+        born: born || now, lastSeen: now, lastMotionSeen: source === "motion" ? now : 0,
+        motionObs: source === "motion" ? 1 : 0, aiObs: source === "ai" ? 1 : 0,
+        anchorNx: anchorNx !== undefined ? anchorNx : nx,
+        anchorNy: anchorNy !== undefined ? anchorNy : ny,
+        anchorBearing: bearingFor(anchorNx !== undefined ? anchorNx : nx, env),
+        anchorArea: box ? box.w * box.h : 0, anchorSince: born || now,
+        pathLen: 0, promoStreak: 0, areaStreak: 0, lastPromoCheck: 0,
+        mSmoothNx: null, mSmoothNy: null, mAnchorNx: null, mAnchorNy: null, mPathLen: 0,
+        area: box ? box.w * box.h : 0, areaRate: 0,
+        lastCaptureAt: -100000, pendingCapture: false,
+        energyEma: 0, intensity: 1, ping: 0, history: [], captureImg: null, railImg: null,
+        captureArea: 0
+      };
+      D.targets.push(t);
+      return t;
+    }
+    function roomForNew(now){
+      if (D.targets.length < MAX_TARGETS) return true;
+      var oldest = null;
+      D.targets.forEach(function(t){
+        if (t.state === "watch" && now - t.lastSeen > 5000 &&
+            (!oldest || t.lastSeen < oldest.lastSeen)) oldest = t;
+      });
+      if (oldest){
+        D.targets.splice(D.targets.indexOf(oldest), 1);
+        return true;
+      }
+      return false;
+    }
+    function emitCapture(t, now, events){
+      D.captureTimes = D.captureTimes.filter(function(ct){ return now - ct < 60000; });
+      if (now - t.lastCaptureAt < 2500 || now - D.lastGlobalCapture < 500 ||
+          D.captureTimes.length >= 20){
+        t.pendingCapture = true;
+        return;
+      }
+      t.pendingCapture = false;
+      t.lastCaptureAt = now;
+      D.lastGlobalCapture = now;
+      D.captureTimes.push(now);
+      events.push({ type: "capture", target: t, now: now });
+    }
+    function servicePendingCaptures(now, events){
+      D.targets.forEach(function(t){
+        if (t.pendingCapture && t.state === "moving") emitCapture(t, now, events);
+        else if (t.pendingCapture && t.state !== "moving") t.pendingCapture = false;
+      });
+    }
+    /* Promotion watch -> moving: ONLY sustained coherent displacement
+       (or a large sustained size increase = body approaching). */
+    function checkPromote(t, now, env, events){
+      if (t.state !== "watch") return;
+      if (now < D.guardUntil) return;
+      var age = now - t.anchorSince;
+      var disp = displacement(t, env);
+      var bodyW = t.box ? t.box.w : 0.1;
+      var travelThresh = Math.max(P.travel, Math.min(0.085, bodyW * 0.35));
+      // Motion-cluster travel inside a recognised body counts only if
+      // the moving part is a substantial fraction of the body.
+      var mDisp = 0;
+      if (t.mAnchorNx !== null && t.mSmoothNx !== null){
+        var bodyCells = t.box ? t.box.w * t.box.h * GW * GH : 0;
+        if (t.sizeCells >= Math.max(P.minCells, bodyCells * 0.18))
+          mDisp = Math.hypot(t.mSmoothNx - t.mAnchorNx,
+                             (t.mSmoothNy - t.mAnchorNy) * 0.85);
+      }
+      var effDisp = Math.max(disp, mDisp);
+      // Coherence is judged per track: body-centre travel against its
+      // own path, or motion-part travel against its own path.
+      var coherent =
+        (disp > travelThresh && t.pathLen > 0.01 && disp / t.pathLen > 0.5) ||
+        (mDisp > travelThresh && t.mPathLen > 0.01 && mDisp / t.mPathLen > 0.5);
+      var observed = t.motionObs >= 6 || t.aiObs >= 3;
+      var due = now - t.lastPromoCheck >= 60;
+      if (age >= 650 && observed && effDisp > travelThresh && coherent){
+        if (due){ t.promoStreak++; t.lastPromoCheck = now; }
+      } else if (effDisp <= travelThresh * 0.8){
+        t.promoStreak = 0;
+      }
+      var areaRatio = (t.anchorArea > 0 && t.area > 0) ? t.area / t.anchorArea : 1;
+      if (age >= 1000 && t.motionObs >= 8 && areaRatio > 1.9 && effDisp > 0.015){
+        if (due) t.areaStreak++;
+      } else if (areaRatio < 1.5) t.areaStreak = 0;
+
+      if (t.promoStreak >= 4 || t.areaStreak >= 4){
+        t.state = "moving";
+        t.stateSince = now;
+        t.stillSince = 0;
+        emitCapture(t, now, events);   // the ONLY capture+sound trigger
+      }
+    }
+    function expireAndDemote(now, env, events){
+      var kept = [];
+      D.targets.forEach(function(t){
+        var stale = now - t.lastSeen;
+        var view = inView(t, env);
+        if (view && t.state === "moving" && stale > 2600){
+          var edge = t.box ? Math.min(t.box.x, t.box.y,
+            1 - t.box.x - t.box.w, 1 - t.box.y - t.box.h) : 0;
+          if (edge > 0.02 && now - t.lastMotionSeen > 1500){
+            // Stopped inside the frame: quiet watch box at its place.
+            t.state = "watch"; t.stateSince = now; t.pendingCapture = false;
+            setAnchor(t, now); t.aiObs = 0;
+          } else {
+            events.push({ type: "expired", target: t, wasMoving: true, now: now });
+            return;
+          }
+        }
+        var keepMs = (env && env.mode === "sweep") ? 45000
+          : (t.state === "moving" ? 2600 : 12000);
+        if (stale > keepMs){
+          events.push({ type: "expired", target: t, wasMoving: t.state === "moving", now: now });
+          return;
+        }
+        if (view && t.state === "moving" && stale < 1400 &&
+            now - t.lastMotionSeen > 1500){
+          // Seen but truly still: back to a quiet watch box, re-anchored.
+          // No repeat alert until it really moves again.
+          t.state = "watch";
+          t.stateSince = now;
+          t.pendingCapture = false;
+          setAnchor(t, now);
+          t.aiObs = 0;
+        }
+        kept.push(t);
+      });
+      D.targets = kept;
+    }
+
+    function extractClusters(cur, prev, histEntry, shift, offsetPrev, offsetHist, thresh){
+      var cellMean = new Float32Array(GW * GH);
+      var active = new Uint8Array(GW * GH);
+      var activeCount = 0;
+      for (var gy = 0; gy < GH; gy++){
+        for (var gx = 0; gx < GW; gx++){
+          var sum = 0, over = 0;
+          for (var y = 0; y < 2; y++){
+            for (var x = 0; x < 2; x++){
+              var px = gx * 2 + x, py = gy * 2 + y;
+              var d = tolerantDiff(cur, prev, px, py, shift.x, shift.y, offsetPrev);
+              if (histEntry){
+                var dh = tolerantDiff(cur, histEntry.frame, px, py,
+                  D.cumX - histEntry.cumX, D.cumY - histEntry.cumY, offsetHist) * 0.92;
+                if (dh > d) d = dh;
+              }
+              sum += d;
+              if (d > thresh) over++;
+            }
+          }
+          var ci = gy * GW + gx;
+          cellMean[ci] = sum / 4;
+          if (over >= 2 && cellMean[ci] > thresh * 0.75){ active[ci] = 1; activeCount++; }
+        }
+      }
+      D.activeFraction = activeCount / (GW * GH);
+      // Remove isolated specks.
+      var cleaned = new Uint8Array(active);
+      for (var cy = 0; cy < GH; cy++){
+        for (var cx = 0; cx < GW; cx++){
+          var idx = cy * GW + cx;
+          if (!active[idx]) continue;
+          var nb = 0;
+          for (var dy = -1; dy <= 1; dy++)
+            for (var dx = -1; dx <= 1; dx++){
+              if (!dx && !dy) continue;
+              var mx = cx + dx, my = cy + dy;
+              if (mx < 0 || mx >= GW || my < 0 || my >= GH) continue;
+              if (active[my * GW + mx]) nb++;
+            }
+          if (nb < 2) cleaned[idx] = 0;
+        }
+      }
+      active = cleaned;
+      var closed = new Uint8Array(active);
+      for (var fy = 0; fy < GH; fy++){
+        for (var fx = 0; fx < GW; fx++){
+          var fidx = fy * GW + fx;
+          if (active[fidx]) continue;
+          var fnb = 0;
+          for (var fdy = -1; fdy <= 1; fdy++)
+            for (var fdx = -1; fdx <= 1; fdx++){
+              if (!fdx && !fdy) continue;
+              var fmx = fx + fdx, fmy = fy + fdy;
+              if (fmx < 0 || fmx >= GW || fmy < 0 || fmy >= GH) continue;
+              if (active[fmy * GW + fmx]) fnb++;
+            }
+          if (fnb >= 5) closed[fidx] = 1;
+        }
+      }
+      active = closed;
+      // Connected components.
+      var seen = new Uint8Array(GW * GH);
+      var comps = [];
+      for (var c0 = 0; c0 < active.length; c0++){
+        if (!active[c0] || seen[c0]) continue;
+        var queue = [c0]; seen[c0] = 1;
+        var cells = 0, minX = 999, maxX = -1, minY = 999, maxY = -1;
+        var sx = 0, sy = 0, ratioSum = 0;
+        while (queue.length){
+          var cur2 = queue.pop();
+          var qx = cur2 % GW, qy = (cur2 / GW) | 0;
+          cells++; sx += qx; sy += qy;
+          ratioSum += cellMean[cur2] / thresh;
+          if (qx < minX) minX = qx; if (qx > maxX) maxX = qx;
+          if (qy < minY) minY = qy; if (qy > maxY) maxY = qy;
+          for (var ddy = -1; ddy <= 1; ddy++)
+            for (var ddx = -1; ddx <= 1; ddx++){
+              if (!ddx && !ddy) continue;
+              var nx2 = qx + ddx, ny2 = qy + ddy;
+              if (nx2 < 0 || nx2 >= GW || ny2 < 0 || ny2 >= GH) continue;
+              var m = ny2 * GW + nx2;
+              if (seen[m] || !active[m]) continue;
+              seen[m] = 1; queue.push(m);
+            }
+        }
+        if (cells >= Math.max(4, P.minCells * 0.45) &&
+            maxX - minX + 1 >= 2 && maxY - minY + 1 >= 2){
+          comps.push({ cells: cells, minX: minX, maxX: maxX, minY: minY, maxY: maxY,
+                       sx: sx, sy: sy, ratioSum: ratioSum });
+        }
+      }
+      // Merge nearby parts of one body (leading/trailing edges, limbs).
+      var parent = comps.map(function(_, i){ return i; });
+      function find(a){ while (parent[a] !== a){ parent[a] = parent[parent[a]]; a = parent[a]; } return a; }
+      for (var i = 0; i < comps.length; i++){
+        for (var j = i + 1; j < comps.length; j++){
+          var a = comps[i], b = comps[j];
+          var gapX = Math.max(0, Math.max(a.minX, b.minX) - Math.min(a.maxX, b.maxX) - 1);
+          var gapY = Math.max(0, Math.max(a.minY, b.minY) - Math.min(a.maxY, b.maxY) - 1);
+          var overlapY = Math.min(a.maxY, b.maxY) - Math.max(a.minY, b.minY) + 1;
+          var overlapX = Math.min(a.maxX, b.maxX) - Math.max(a.minX, b.minX) + 1;
+          var minH = Math.min(a.maxY - a.minY + 1, b.maxY - b.minY + 1);
+          var minW = Math.min(a.maxX - a.minX + 1, b.maxX - b.minX + 1);
+          if ((gapX <= 6 && overlapY >= Math.max(2, minH * 0.4)) ||
+              (gapY <= 4 && overlapX >= Math.max(2, minW * 0.4))){
+            var ra = find(i), rb = find(j);
+            if (ra !== rb) parent[ra] = rb;
+          }
+        }
+      }
+      var groups = {};
+      comps.forEach(function(c, i){
+        var r = find(i);
+        if (!groups[r]) groups[r] = { cells: 0, minX: 999, maxX: -1, minY: 999, maxY: -1,
+                                      sx: 0, sy: 0, ratioSum: 0 };
+        var g = groups[r];
+        g.cells += c.cells; g.sx += c.sx; g.sy += c.sy; g.ratioSum += c.ratioSum;
+        g.minX = Math.min(g.minX, c.minX); g.maxX = Math.max(g.maxX, c.maxX);
+        g.minY = Math.min(g.minY, c.minY); g.maxY = Math.max(g.maxY, c.maxY);
+      });
+      var clusters = [];
+      Object.keys(groups).forEach(function(k){
+        var g = groups[k];
+        var bw = g.maxX - g.minX + 1, bh = g.maxY - g.minY + 1;
+        if (g.cells < P.minCells) return;                    // tiny = never a body
+        if (bw < 3 || bh < 3) return;
+        if (bw * bh > GW * GH * 0.55) return;                // whole scene != a body
+        if (g.cells / (bw * bh) < 0.06) return;              // too sparse = noise
+        var meanRatio = g.ratioSum / g.cells;
+        if (meanRatio < 1.12) return;
+        clusters.push({
+          nx: (g.sx / g.cells + 0.5) / GW,
+          ny: (g.sy / g.cells + 0.5) / GH,
+          box: { x: g.minX / GW, y: g.minY / GH, w: bw / GW, h: bh / GH },
+          cells: g.cells, meanRatio: meanRatio
+        });
+      });
+      clusters.sort(function(a, b){ return b.cells - a.cells; });
+      return clusters.slice(0, MAX_TARGETS);
+    }
+
+    function matchAndUpdate(clusters, now, env, events){
+      // One-to-one greedy assignment: a cluster can never spawn a
+      // duplicate of a body that already exists.
+      var pairs = [];
+      clusters.forEach(function(cl, ci){
+        D.targets.forEach(function(t, ti){
+          if (now - t.lastSeen > 4000 && !(env && env.mode === "sweep")) return;
+          var cost;
+          if (env && env.mode === "sweep" && env.heading !== null && env.heading !== undefined){
+            var cb = bearingFor(cl.nx, env);
+            cost = Math.hypot(angDiff(cb, t.bearing) / (2 * FOV), (cl.ny - t.ny) * 0.75);
+          } else {
+            cost = Math.hypot(cl.nx - t.nx, (cl.ny - t.ny) * 0.75);
+          }
+          var insideAi = t.boxSource === "ai" && t.box &&
+            cl.nx > t.box.x - 0.03 && cl.nx < t.box.x + t.box.w + 0.03 &&
+            cl.ny > t.box.y - 0.03 && cl.ny < t.box.y + t.box.h + 0.03;
+          if (insideAi) cost = Math.min(cost, 0.04);
+          var gate = Math.max(0.10, Math.min(0.20,
+            (t.box ? Math.hypot(t.box.w, t.box.h) : 0.12) * 0.9));
+          if (cost < gate) pairs.push({ ci: ci, ti: ti, cost: cost, insideAi: insideAi });
+        });
+      });
+      pairs.sort(function(a, b){ return a.cost - b.cost; });
+      var usedC = {}, usedT = {};
+      pairs.forEach(function(p){
+        if (usedC[p.ci] || usedT[p.ti]) return;
+        usedC[p.ci] = 1; usedT[p.ti] = 1;
+        var cl = clusters[p.ci], t = D.targets[p.ti];
+        var stale = now - t.lastSeen;
+        if (env && env.mode === "sweep" && stale > 3000 && t.state !== "moving"){
+          // Seen again after sweeping away: unseen movement is not
+          // observed movement. Quiet watch box at its place again.
+          setAnchor(t, now); t.aiObs = 0;
+          t.smoothNx = cl.nx; t.smoothNy = cl.ny;
+          t.anchorNx = cl.nx; t.anchorNy = cl.ny;
+        }
+        t.lastSeen = now;
+        t.lastMotionSeen = now;
+        t.motionObs++;
+        t.sizeCells = cl.cells;
+        t.meanRatio = cl.meanRatio;
+        // Motion-cluster centre track (for recognised bodies).
+        if (t.mSmoothNx === null){
+          t.mSmoothNx = cl.nx; t.mSmoothNy = cl.ny;
+          if (t.mAnchorNx === null){ t.mAnchorNx = cl.nx; t.mAnchorNy = cl.ny; }
+        } else {
+          var mStep = Math.hypot(cl.nx - t.mSmoothNx, (cl.ny - t.mSmoothNy) * 0.85);
+          if (mStep > 0.003 && mStep < 0.06) t.mPathLen += mStep;
+          t.mSmoothNx += (cl.nx - t.mSmoothNx) * 0.45;
+          t.mSmoothNy += (cl.ny - t.mSmoothNy) * 0.45;
+        }
+        if (!(p.insideAi && t.boxSource === "ai")){
+          var prevSx = t.smoothNx, prevSy = t.smoothNy;
+          var dt = clamp(stale / 1000, 0.03, 1.2);
+          t.smoothNx += (cl.nx - t.smoothNx) * 0.45;
+          t.smoothNy += (cl.ny - t.smoothNy) * 0.45;
+          var step = Math.hypot(t.smoothNx - prevSx, (t.smoothNy - prevSy) * 0.85);
+          if (step > 0.0025 && step < 0.06) t.pathLen += step;
+          var ivx = (t.smoothNx - prevSx) / dt, ivy = (t.smoothNy - prevSy) / dt;
+          t.vx = clamp(t.vx + (ivx - t.vx) * 0.35, -1.5, 1.5);
+          t.vy = clamp(t.vy + (ivy - t.vy) * 0.35, -1.5, 1.5);
+          t.nx = t.smoothNx; t.ny = t.smoothNy;
+          if (t.box){
+            t.box = {
+              x: t.box.x + (cl.box.x - t.box.x) * 0.5,
+              y: t.box.y + (cl.box.y - t.box.y) * 0.5,
+              w: t.box.w + (cl.box.w - t.box.w) * 0.5,
+              h: t.box.h + (cl.box.h - t.box.h) * 0.5
+            };
+          } else t.box = cl.box;
+          t.boxSource = "motion";
+          var newArea = t.box.w * t.box.h;
+          if (t.area > 0 && newArea > 0){
+            var rate = Math.log(newArea / t.area) / dt;
+            t.areaRate += (clamp(rate, -2, 2) - t.areaRate) * 0.3;
+          }
+          t.area = newArea;
+          t.relBearing = (t.nx - 0.5) * 2 * FOV;
+          t.bearing = bearingFor(t.nx, env);
+          t.range = 0.14 + (1 - t.ny) * 0.82;
+        }
+        checkPromote(t, now, env, events);
+      });
+
+      // Unmatched clusters: large coherent ones become a WATCH box at
+      // once (appearance of a body); small ones must persist across
+      // frames first. Watch never captures and never sounds.
+      clusters.forEach(function(cl, ci){
+        if (usedC[ci]) return;
+        if (cl.cells >= P.immediateCells){
+          if (!roomForNew(now)) return;
+          newTarget(cl.nx, cl.ny, cl.box, cl.cells, cl.meanRatio, now, env, "motion");
+          return;
+        }
+        var bestP = null, bestD = 1e9;
+        D.pending.forEach(function(p){
+          var d = Math.hypot(p.nx - cl.nx, (p.ny - cl.ny) * 0.75);
+          if (d < 0.09 && d < bestD){ bestD = d; bestP = p; }
+        });
+        if (bestP){
+          var stepP = Math.hypot(cl.nx - bestP.nx, (cl.ny - bestP.ny) * 0.85);
+          if (stepP > 0.0025 && stepP < 0.06) bestP.pathLen += stepP;
+          bestP.nx = cl.nx; bestP.ny = cl.ny; bestP.box = cl.box;
+          bestP.cells = cl.cells; bestP.meanRatio = cl.meanRatio;
+          bestP.hits++; bestP.lastT = now;
+          if (bestP.hits >= 3){
+            D.pending.splice(D.pending.indexOf(bestP), 1);
+            if (!roomForNew(now)) return;
+            var t = newTarget(cl.nx, cl.ny, cl.box, cl.cells, cl.meanRatio,
+              now, env, "motion", bestP.firstT, bestP.firstNx, bestP.firstNy);
+            t.motionObs = bestP.hits;
+            t.pathLen = bestP.pathLen;
+            t.lastMotionSeen = now;
+          }
+        } else {
+          D.pending.push({ nx: cl.nx, ny: cl.ny, firstNx: cl.nx, firstNy: cl.ny,
+            box: cl.box, cells: cl.cells, meanRatio: cl.meanRatio,
+            hits: 1, firstT: now, lastT: now, pathLen: 0 });
+          if (D.pending.length > 12) D.pending.shift();
+        }
+      });
+      D.pending = D.pending.filter(function(p){ return now - p.lastT < 700; });
+    }
+
+    /* Feed one grayscale frame. env: {mode:'live'|'sweep', heading:deg|null}
+       Returns {events, guard, guardReason, activeFraction, shiftX, shiftY, threshold} */
+    D.process = function(gray, W, H, now, env){
+      env = env || { mode: "live", heading: null };
+      var events = [];
+      var cur = resizeBlur(gray, W, H);
+      var curMean = frameMean(cur);
+      if (!D.prev){
+        D.prev = cur; D.prevMean = curMean;
+        D.hist = [{ frame: cur, mean: curMean, t: now, cumX: 0, cumY: 0 }];
+        D.cumX = 0; D.cumY = 0; D.lastT = now;
+        return { events: events, guard: false, guardReason: "",
+                 activeFraction: 0, shiftX: 0, shiftY: 0, threshold: P.baseThresh };
+      }
+      var shift = estimateShift(cur, D.prev);
+      D.shiftX = shift.x; D.shiftY = shift.y;
+      D.cumX += shift.x; D.cumY += shift.y;
+      var offsetPrev = clamp(curMean - D.prevMean, -18, 18);
+      var histEntry = null;
+      for (var hi = D.hist.length - 1; hi >= 0; hi--){
+        if (now - D.hist[hi].t >= 600){ histEntry = D.hist[hi]; break; }
+      }
+      var offsetHist = histEntry ? clamp(curMean - histEntry.mean, -18, 18) : 0;
+
+      // Adaptive noise threshold from this frame's own median difference.
+      var samples = [];
+      for (var sy2 = 4; sy2 < AH - 4; sy2 += 3)
+        for (var sx2 = 4; sx2 < AW - 4; sx2 += 3)
+          samples.push(tolerantDiff(cur, D.prev, sx2, sy2, shift.x, shift.y, offsetPrev));
+      samples.sort(function(a, b){ return a - b; });
+      var median = samples.length ? samples[samples.length >> 1] : 0;
+      var thresh = clamp(Math.max(P.baseThresh, median * 6), P.baseThresh, 60);
+      D.threshold = thresh;
+
+      var clusters = extractClusters(cur, D.prev, histEntry, shift,
+                                     offsetPrev, offsetHist, thresh);
+      var guard = false, reason = "";
+      if (D.activeFraction > 0.34){ guard = true; reason = "scene"; }
+      else if (Math.abs(shift.x) > 3 || Math.abs(shift.y) > 2){ guard = true; reason = "shake"; }
+      else if (env.mode !== "sweep" && (Math.abs(shift.x) >= 2 || Math.abs(shift.y) >= 2)){
+        guard = true; reason = "shake";
+      }
+      else if (Math.abs(curMean - D.prevMean) > 16 && D.activeFraction > 0.16){
+        guard = true; reason = "light";
+      }
+      if (guard){
+        // Suppress outright: no new bodies, no promotions, pending wiped.
+        D.guardUntil = now + 350;
+        D.guardReason = reason;
+        D.pending = [];
+        D.hist = [{ frame: cur, mean: curMean, t: now, cumX: D.cumX, cumY: D.cumY }];
+      } else if (now >= D.guardUntil){
+        D.guardReason = "";
+        matchAndUpdate(clusters, now, env, events);
+      }
+      expireAndDemote(now, env, events);
+      servicePendingCaptures(now, events);
+
+      D.prev = cur; D.prevMean = curMean; D.lastT = now;
+      if (!D.hist.length || now - D.hist[D.hist.length - 1].t >= 110){
+        D.hist.push({ frame: cur, mean: curMean, t: now, cumX: D.cumX, cumY: D.cumY });
+        while (D.hist.length > 9) D.hist.shift();
+      }
+      return { events: events, guard: guard, guardReason: reason,
+               activeFraction: D.activeFraction,
+               shiftX: shift.x, shiftY: shift.y, threshold: thresh };
+    };
+
+    /* Recognised body from the on-device model (COCO-SSD box).
+       Labelling alone NEVER captures or sounds: stationary recognised
+       body = quiet watch box; promotion needs real displacement. */
+    D.addExternal = function(box, label, score, now, env){
+      env = env || { mode: "live", heading: null };
+      var events = [];
+      var nx = box.x + box.w / 2, ny = box.y + box.h / 2;
+      var best = null, bestD = 1e9;
+      D.targets.forEach(function(t){
+        if (now - t.lastSeen > 6000) return;
+        var d = Math.hypot(t.nx - nx, (t.ny - ny) * 0.75);
+        var inside = t.nx > box.x - 0.02 && t.nx < box.x + box.w + 0.02 &&
+                     t.ny > box.y - 0.02 && t.ny < box.y + box.h + 0.02;
+        if (inside) d = Math.min(d, 0.05);
+        if (d < bestD){ bestD = d; best = t; }
+      });
+      if (best && bestD < 0.22){
+        var t = best;
+        var firstAi = t.boxSource !== "ai";
+        var prevSx = t.smoothNx, prevSy = t.smoothNy;
+        var stale = now - t.lastSeen;
+        t.smoothNx += (nx - t.smoothNx) * 0.55;
+        t.smoothNy += (ny - t.smoothNy) * 0.55;
+        var step = Math.hypot(t.smoothNx - prevSx, (t.smoothNy - prevSy) * 0.85);
+        if (step > 0.0025 && step < 0.08) t.pathLen += step;
+        var dt = clamp(stale / 1000, 0.1, 1.5);
+        t.vx = clamp(t.vx + ((t.smoothNx - prevSx) / dt - t.vx) * 0.4, -1.5, 1.5);
+        t.vy = clamp(t.vy + ((t.smoothNy - prevSy) / dt - t.vy) * 0.4, -1.5, 1.5);
+        t.nx = t.smoothNx; t.ny = t.smoothNy;
+        t.box = box; t.boxSource = "ai";
+        t.area = box.w * box.h;
+        if (!t.label || score > t.labelScore){ t.label = label; t.labelScore = score; }
+        t.lastSeen = now;
+        t.aiObs++;
+        if (step > 0.005) t.lastMotionSeen = now;
+        t.relBearing = (t.nx - 0.5) * 2 * FOV;
+        t.bearing = bearingFor(t.nx, env);
+        t.range = 0.14 + (1 - t.ny) * 0.82;
+        if (firstAi && t.state === "watch"){
+          // Centre definition changed (motion cluster -> recognised
+          // body): re-anchor so the definition jump is not "movement".
+          setAnchor(t, now);
+          t.aiObs = 1;
+        } else {
+          checkPromote(t, now, env, events);
+        }
+        servicePendingCaptures(now, events);
+        return events;
+      }
+      if (!roomForNew(now)) return events;
+      var nt = newTarget(nx, ny, box, Math.max(4, Math.round(box.w * box.h * GW * GH)),
+        1.2, now, env, "ai");
+      nt.label = label; nt.labelScore = score;
+      return events;
+    };
+
+    return D;
+  }
+  return { createDetector: createDetector, MAX_TARGETS: MAX_TARGETS };
+})();
+/*CORE-END*/
+</script>
+<script>
+/*INTEL-START*/
+/* ===== RadarIntel: perimeter crossing, loitering, optical flow, heatmap =====
+   Pure logic, no DOM — the page feeds real tracked positions / real gray
+   frames in; synthetic tests feed the exact same code offline.
+   - Perimeter: a tracked body whose centre segment actually intersects
+     the user-drawn line. Crossing while still a watch box is remembered
+     briefly and fires only if the body is then confirmed moving (the
+     crossing was real, the movement confirmation follows within 3 s).
+   - Loitering: real elapsed time a tracked body stays inside a zone,
+     once per stay.
+   - Optical flow: block matching between two real frames.
+   - Heatmap: accumulation of real above-threshold motion cells. */
+var RadarIntel = (function(){
+  "use strict";
+  function crossSign(line, x, y){
+    return (line.b.x - line.a.x) * (y - line.a.y) -
+           (line.b.y - line.a.y) * (x - line.a.x);
+  }
+  function orient(ax, ay, bx, by, cx, cy){
+    var v = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+    return v > 1e-9 ? 1 : (v < -1e-9 ? -1 : 0);
+  }
+  function segIntersect(p1, p2, p3, p4){
+    var o1 = orient(p1.x, p1.y, p2.x, p2.y, p3.x, p3.y);
+    var o2 = orient(p1.x, p1.y, p2.x, p2.y, p4.x, p4.y);
+    var o3 = orient(p3.x, p3.y, p4.x, p4.y, p1.x, p1.y);
+    var o4 = orient(p3.x, p3.y, p4.x, p4.y, p2.x, p2.y);
+    return o1 !== o2 && o3 !== o4 && o1 !== 0 && o3 !== 0;
+  }
+  function createPerimeterTracker(){
+    var line = null, state = {};
+    return {
+      setLine: function(l){ line = l; state = {}; },
+      getLine: function(){ return line; },
+      reset: function(){ state = {}; },
+      forget: function(id){ delete state[id]; },
+      /* Returns a crossing event {fromSide,toSide,pending} or null.
+         Sides: "A" where crossSign>0, "B" where crossSign<0, relative
+         to the directed line start->end as drawn. */
+      update: function(id, x, y, moving, now){
+        if (!line) return null;
+        var st = state[id];
+        if (!st){ state[id] = { x: x, y: y, pending: null, lastAlert: -100000 }; return null; }
+        var ev = null;
+        var prev = { x: st.x, y: st.y }, cur = { x: x, y: y };
+        var moved = Math.hypot(x - st.x, y - st.y);
+        if (moved > 0.0015 && segIntersect(prev, cur, line.a, line.b)){
+          var fromSide = crossSign(line, prev.x, prev.y) > 0 ? "A" : "B";
+          var toSide = fromSide === "A" ? "B" : "A";
+          if (moving && now - st.lastAlert > 5000){
+            st.lastAlert = now; st.pending = null;
+            ev = { fromSide: fromSide, toSide: toSide, pending: false };
+          } else if (!moving){
+            st.pending = { at: now, fromSide: fromSide, toSide: toSide };
+          }
+        }
+        if (!ev && moving && st.pending){
+          if (now - st.pending.at <= 3000 && now - st.lastAlert > 5000){
+            st.lastAlert = now;
+            ev = { fromSide: st.pending.fromSide, toSide: st.pending.toSide, pending: true };
+          }
+          st.pending = null;
+        }
+        if (st.pending && now - st.pending.at > 3000) st.pending = null;
+        st.x = x; st.y = y;
+        return ev;
+      }
+    };
+  }
+  function createLoiterTracker(){
+    var thresholdMs = 20000, state = {};
+    return {
+      setThreshold: function(sec){ thresholdMs = Math.max(1, sec) * 1000; },
+      reset: function(){ state = {}; },
+      forget: function(id){ delete state[id]; },
+      duration: function(id, now){
+        var st = state[id];
+        return st ? Math.max(0, (now - st.since) / 1000) : 0;
+      },
+      /* inside: body centre currently inside the watch zone and fresh.
+         Returns {due, durationSec}; due fires once per continuous stay. */
+      update: function(id, inside, now){
+        if (!inside){ delete state[id]; return { due: false, durationSec: 0 }; }
+        var st = state[id];
+        if (!st || now - st.lastInside > 4000){
+          st = state[id] = { since: now, lastInside: now, alerted: false };
+        }
+        st.lastInside = now;
+        var dur = (now - st.since) / 1000;
+        if (!st.alerted && now - st.since >= thresholdMs){
+          st.alerted = true;
+          return { due: true, durationSec: dur };
+        }
+        return { due: false, durationSec: dur };
+      }
+    };
+  }
+  /* Block-matching optical flow between two grayscale frames.
+     Returns [{x,y,dx,dy}] in normalised frame coordinates. Only blocks
+     with real change and a clearly better displaced match are returned,
+     so a static scene yields no arrows. */
+  function computeFlow(gray, prev, W, H){
+    var vectors = [];
+    var step = 16, half = 8, search = 8;
+    for (var cy = half + search; cy < H - half - search; cy += step){
+      for (var cx = half + search; cx < W - half - search; cx += step){
+        var zeroSad = 0, n = 0;
+        for (var oy = -half; oy < half; oy += 2)
+          for (var ox = -half; ox < half; ox += 2){
+            zeroSad += Math.abs(gray[(cy + oy) * W + cx + ox] -
+                                prev[(cy + oy) * W + cx + ox]);
+            n++;
+          }
+        if (zeroSad / n < 7) continue;              // block is static
+        var bestSad = zeroSad, bestDx = 0, bestDy = 0;
+        for (var dy = -search; dy <= search; dy += 2)
+          for (var dx = -search; dx <= search; dx += 2){
+            if (!dx && !dy) continue;
+            var sad = 0;
+            for (var oy2 = -half; oy2 < half; oy2 += 2)
+              for (var ox2 = -half; ox2 < half; ox2 += 2)
+                sad += Math.abs(gray[(cy + oy2) * W + cx + ox2] -
+                                prev[(cy + oy2 - dy) * W + cx + ox2 - dx]);
+            if (sad < bestSad){ bestSad = sad; bestDx = dx; bestDy = dy; }
+          }
+        if ((bestDx || bestDy) && bestSad < zeroSad * 0.72 && bestSad / n < 20){
+          vectors.push({ x: cx / W, y: cy / H, dx: bestDx / W, dy: bestDy / H });
+        }
+      }
+    }
+    return vectors;
+  }
+  /* Accumulate one frame of real motion into a 64x48 heat grid.
+     shiftX/shiftY: dominant camera shift in analysis px (128 wide),
+     scaled here to the supplied frame. Returns the grid maximum. */
+  function accumulateHeat(grid, gray, prev, W, H, shiftX, shiftY, thresh){
+    var GW = 64, GH = 48, max = 0.0001;
+    var sx = Math.round(shiftX * W / 128), sy = Math.round(shiftY * H / 96);
+    for (var gy = 0; gy < GH; gy++){
+      for (var gx = 0; gx < GW; gx++){
+        var idx = gy * GW + gx;
+        grid[idx] *= 0.9993;                        // very slow fade
+        var px = Math.floor((gx + 0.5) * W / GW);
+        var py = Math.floor((gy + 0.5) * H / GH);
+        var qx = px - sx, qy = py - sy;
+        if (qx >= 0 && qx < W && qy >= 0 && qy < H){
+          var d = Math.abs(gray[py * W + px] - prev[qy * W + qx]);
+          if (d > thresh) grid[idx] += Math.min(1, d / 55);
+        }
+        if (grid[idx] > max) max = grid[idx];
+      }
+    }
+    return max;
+  }
+  return { segIntersect: segIntersect, crossSign: crossSign,
+           createPerimeterTracker: createPerimeterTracker,
+           createLoiterTracker: createLoiterTracker,
+           computeFlow: computeFlow, accumulateHeat: accumulateHeat };
+})();
+/*INTEL-END*/
+</script>
+<script>
+(function(){
+  "use strict";
+  var $ = function(id){ return document.getElementById(id); };
+  var radar = $("radar"), rctx = radar.getContext("2d");
+  var video = $("video"), overlay = $("overlay"), octx = overlay.getContext("2d");
+  var camBox = $("camBox"), msgBox = $("msgBox");
+
+  var FOV = 60;
+  var PROC_W = 192, PROC_H = 144;
+  var proc = document.createElement("canvas"); proc.width = PROC_W; proc.height = PROC_H;
+  var pctx = proc.getContext("2d", { willReadFrequently: true });
+
+  var stream = null, facing = "environment";
+  var mode = null;               // "sweep" | "live" | null
+  var running = false, startedAt = 0;
+  var detector = RadarCore.createDetector({ sensitivity: 40 });
+  var lastProc = 0, fpsCount = 0, fpsTime = performance.now(), fps = 0;
+  var sweepAngle = 0, sweepSpeed = 45;
+  var targets = [], events = 0, motionLevel = 0;
+  /* session stats + features state (all from real session data) */
+  var sessionActive = false, sessionStartWall = 0;
+  var capturedIds = {}, alertTotal = 0, watchIds = {}, captureWallTimes = [];
+  var targetMeta = {};           // id -> {first,last,snapshot,caption}
+  var lowLight = false, torchOn = false, torchSupported = null;
+  var zones = { sky: true, ground: true, custom: true, rect: null };
+  var drawingZone = false, zoneDrag = null;
+  var lightboxSrc = null, lightboxCaption = "", detailSrc = null, detailCaption = "";
+  var prevGray = null, noiseMedian = 0, calibActive = false, calibSamples = [];
+  var lowLightLut = null;
+  /* advanced intelligence tools state (all fed by real session data) */
+  var stealth = false;
+  var PAL = { rgb:"43,255,143", rgb2:"140,255,195", rgb3:"220,255,235",
+    hex:"#2bff8f", bright:"#8cffc3", bg1:"#082b1c", bg2:"#041a10", bg3:"#020d07",
+    sky:"34,211,238", skyTxt:"165,243,252" };
+  var PAL_GREEN = PAL;
+  var PAL_RED = { rgb:"255,59,48", rgb2:"255,150,135", rgb3:"255,220,214",
+    hex:"#ff3b30", bright:"#ffb3ab", bg1:"#2c0a0b", bg2:"#180405", bg3:"#0d0203",
+    sky:"255,92,138", skyTxt:"255,196,214" };
+  var perimeter = null, drawingLine = false, lineDrag = null, lineStart = null;
+  var perimTracker = RadarIntel.createPerimeterTracker();
+  var loiterEnabled = true, loiterSecs = 20;
+  var loiterTracker = RadarIntel.createLoiterTracker();
+  loiterTracker.setThreshold(loiterSecs);
+  var heatEnabled = false, heatGrid = new Float32Array(64 * 48), heatMax = 0.0001;
+  var flowEnabled = false, flowVectors = [], flowTick = 0, prevFlowGray = null;
+  var followId = null, followZoom = 2.2, followCur = { z:1, tx:0, ty:0 }, followLostSince = 0;
+  var clipsEnabled = true, clipRecorder = null, clipChunks = [], clipSegStart = 0,
+      clipMime = "", clipSupported = null, clipPending = [], clipTimer = null;
+  var gpsPos = null, gpsWatchId = null, gpsState = "off";
+  var reportCaptures = [], reportEvents = [];
+  function wallTime(ms){
+    var d = new Date(ms);
+    function p(n){ return (n < 10 ? "0" : "") + n; }
+    return p(d.getHours()) + ":" + p(d.getMinutes()) + ":" + p(d.getSeconds());
+  }
+  function zoneOf(t){
+    if (zones.rect){
+      var r = zones.rect;
+      if (t.nx >= r.x && t.nx <= r.x + r.w && t.ny >= r.y && t.ny <= r.y + r.h)
+        return { key: "custom", name: "المنطقة المرسومة", alert: zones.custom };
+    }
+    if (t.ny < 0.34) return { key: "sky", name: "منطقة السماء", alert: zones.sky };
+    if (t.ny > 0.66) return { key: "ground", name: "منطقة الأرض", alert: zones.ground };
+    return { key: "mid", name: "وسط المشهد", alert: true };
+  }
+  function downloadCapture(src, name){
+    if (!src) return;
+    var a = document.createElement("a");
+    a.download = name || "radar-capture.jpg";
+    a.href = src;
+    document.body.appendChild(a); a.click(); a.remove();
+  }
+  function shareCapture(src, caption){
+    if (!src) return;
+    try{
+      var parts = src.split(","), mime = (parts[0].match(/:(.*?);/) || [])[1] || "image/jpeg";
+      var bin = atob(parts[1]), arr = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+      var file = new File([new Blob([arr], { type: mime })], "radar-capture.jpg", { type: mime });
+      if (navigator.canShare && navigator.canShare({ files: [file] })){
+        navigator.share({ files: [file], title: "التقاط رادار الكاميرا", text: caption || "" })
+          .catch(function(){});
+        return;
+      }
+    }catch(e){}
+    if (navigator.share){
+      navigator.share({ title: "التقاط رادار الكاميرا", text: caption || "" }).catch(function(){});
+      var note1 = "متصفحك لا يدعم مشاركة ملف الصورة مباشرة، فشُورك وصف الالتقاط فقط — استخدم «تنزيل الصورة» لحفظ الصورة نفسها.";
+      if ($("lightbox").classList.contains("show")) $("lightboxCap").textContent = note1;
+      showMsg(note1, "info");
+      return;
+    }
+    downloadCapture(src);
+    var note2 = "المشاركة غير مدعومة في هذا المتصفح، فنُزِّلت الصورة بدلاً من ذلك لتشاركها بنفسك.";
+    if ($("lightbox").classList.contains("show")) $("lightboxCap").textContent = note2;
+    showMsg(note2, "info");
+  }
+  function resetSessionStats(){
+    capturedIds = {}; alertTotal = 0; watchIds = {}; captureWallTimes = [];
+    sessionStartWall = Date.now();
+    renderTimeline();
+  }
+  function renderTimeline(){
+    var track = $("tlTrack"); if (!track) return;
+    track.innerHTML = "";
+    if (!captureWallTimes.length){
+      track.innerHTML = '<div class="tl-empty">لا التقاطات بعد في هذه الجلسة</div>';
+      $("tlRange").textContent = "—"; $("tlTimes").textContent = "";
+      return;
+    }
+    var span = Math.max(60000, Date.now() - sessionStartWall);
+    captureWallTimes.forEach(function(ms){
+      var d = document.createElement("span");
+      d.className = "tl-dot";
+      d.style.right = Math.min(100, Math.max(0, (ms - sessionStartWall) / span * 100)) + "%";
+      d.title = wallTime(ms);
+      track.appendChild(d);
+    });
+    $("tlRange").textContent = wallTime(sessionStartWall) + " ← " + wallTime(Date.now());
+    $("tlTimes").textContent = "آخر الالتقاطات: " +
+      captureWallTimes.slice(-6).map(wallTime).join(" • ");
+  }
+  var lastGlobalNote = 0, selectedId = null, sensorWarned = false;
+
+  /* ---- phone compass / motion sensors (real) ---- */
+  var heading = null;            // degrees 0..360, direction phone faces
+  var rawHeading = null;
+  var headingSource = "none";    // "compass" | "relative" | "calibrated" | "none"
+  var headingOffset = 0, initialAlpha = null, tiltBeta = null;
+  var phoneMotion = 0, lastAccel = null, sensorsListening = false;
+  var headingRate = 0, lastHeadingAt = 0;
+  function norm360(a){ return ((a % 360) + 360) % 360; }
+  function angDiff(a, b){ var d = norm360(a - b); return d > 180 ? d - 360 : d; }
+  function cardinal(h){
+    var names = ["شمال","شمال شرق","شرق","جنوب شرق","جنوب","جنوب غرب","غرب","شمال غرب"];
+    return names[Math.round(norm360(h) / 45) % 8];
+  }
+  function onOrientation(e){
+    var screenAngle = 0;
+    try{ screenAngle = (screen.orientation && screen.orientation.angle) || window.orientation || 0; }catch(err){}
+    if (typeof e.webkitCompassHeading === "number" && !isNaN(e.webkitCompassHeading)){
+      rawHeading = norm360(e.webkitCompassHeading + screenAngle);
+      if (headingSource !== "calibrated") headingSource = "compass";
+    } else if (typeof e.alpha === "number" && e.alpha !== null){
+      if (e.absolute){
+        rawHeading = norm360(360 - e.alpha + screenAngle);
+        if (headingSource !== "calibrated") headingSource = "compass";
+      } else {
+        if (initialAlpha === null) initialAlpha = e.alpha;
+        rawHeading = norm360(initialAlpha - e.alpha);
+        if (headingSource !== "calibrated") headingSource = "relative";
+      }
+    } else return;
+    var newHeading = norm360(rawHeading + headingOffset);
+    var nowH = performance.now();
+    if (heading !== null && lastHeadingAt && nowH - lastHeadingAt > 30){
+      var rate = Math.abs(angDiff(newHeading, heading)) / ((nowH - lastHeadingAt) / 1000);
+      headingRate = headingRate * 0.8 + Math.min(180, rate) * 0.2;
+    }
+    lastHeadingAt = nowH;
+    heading = newHeading;
+    if (typeof e.beta === "number") tiltBeta = e.beta;
+  }
+  function onMotion(e){
+    var a = e.accelerationIncludingGravity || e.acceleration;
+    if (!a || a.x === null) return;
+    if (lastAccel){
+      var d = Math.hypot(a.x - lastAccel.x, a.y - lastAccel.y, a.z - lastAccel.z);
+      phoneMotion = Math.min(1, phoneMotion * 0.82 + d * 0.09);
+    }
+    lastAccel = { x: a.x, y: a.y, z: a.z };
+  }
+  function listenSensors(){
+    if (sensorsListening) return;
+    sensorsListening = true;
+    window.addEventListener("deviceorientation", onOrientation, true);
+    window.addEventListener("devicemotion", onMotion, true);
+  }
+  function requestSensorPermission(){
+    var jobs = [];
+    try{
+      if (typeof DeviceOrientationEvent !== "undefined" &&
+          typeof DeviceOrientationEvent.requestPermission === "function")
+        jobs.push(DeviceOrientationEvent.requestPermission());
+    }catch(e){}
+    try{
+      if (typeof DeviceMotionEvent !== "undefined" &&
+          typeof DeviceMotionEvent.requestPermission === "function")
+        jobs.push(DeviceMotionEvent.requestPermission());
+    }catch(e){}
+    if (!jobs.length) return Promise.resolve("not-needed");
+    return Promise.all(jobs.map(function(p){ return p.catch(function(){ return "denied"; }); }))
+      .then(function(r){ return r.indexOf("granted") >= 0 ? "granted" : "denied"; });
+  }
+
+  /* ---- on-device object recognition (COCO-SSD) ---- */
+  var aiModel = null, aiState = "idle", aiBusy = false, lastAi = 0;
+  var CLASS_AR = {
+    person:"إنسان", bird:"طائر", airplane:"طيّارة", car:"سيارة", truck:"شاحنة",
+    bus:"حافلة", motorcycle:"دراجة نارية", bicycle:"دراجة", dog:"كلب", cat:"قط",
+    horse:"حصان", sheep:"خروف", cow:"بقرة", elephant:"فيل", bear:"دب",
+    zebra:"حمار وحشي", giraffe:"زرافة", boat:"قارب", train:"قطار"
+  };
+  function labelWord(t){
+    if (!t.label) return "";
+    return (CLASS_AR[t.label] || t.label) + " — ثقة النموذج " + Math.round(t.labelScore * 100) + "%";
+  }
+
+  /* ---- LOUD audio: master gain + compressor/limiter ---- */
+  var audioCtx = null, masterGain = null, muted = false;
+  var alarmIds = {}, alarmActive = false, lastAlarmTone = 0, lastVibrate = 0;
+  function volumeLevel(){ return Number($("volume").value) / 100; }
+  function ensureAudio(){
+    try{
+      if (!audioCtx){
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        var comp = audioCtx.createDynamicsCompressor();
+        comp.threshold.value = -8; comp.knee.value = 2; comp.ratio.value = 20;
+        comp.attack.value = 0.002; comp.release.value = 0.12;
+        masterGain = audioCtx.createGain();
+        masterGain.gain.value = Math.pow(volumeLevel(), 1.4) * 1.6; // hot into limiter = loud, no clipping
+        masterGain.connect(comp); comp.connect(audioCtx.destination);
+      }
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      return true;
+    }catch(e){ return false; }
+  }
+  // Piercing triple-beep alarm at full volume. No voice, ever.
+  function playLoudAlert(){
+    if (muted || !ensureAudio()) return;
+    try{
+      var t0 = audioCtx.currentTime + 0.01;
+      for (var i = 0; i < 3; i++){
+        var start = t0 + i * 0.24;
+        var freq = i % 2 === 0 ? 1760 : 2349;
+        [[freq, "square", 0.85], [freq * 2, "sine", 0.4], [freq / 2, "sawtooth", 0.3]].forEach(function(part){
+          var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+          o.type = part[1]; o.frequency.value = part[0];
+          g.gain.setValueAtTime(0.0001, start);
+          g.gain.exponentialRampToValueAtTime(part[2], start + 0.012);
+          g.gain.setValueAtTime(part[2], start + 0.15);
+          g.gain.exponentialRampToValueAtTime(0.0001, start + 0.2);
+          o.connect(g); g.connect(masterGain);
+          o.start(start); o.stop(start + 0.22);
+        });
+      }
+    }catch(e){}
+  }
+  // Distinct patterns so the ear knows the event type: perimeter crossing
+  // = descending two-tone siren; loitering = slow low double-beep.
+  function playPatternAlert(kind){
+    if (muted || !ensureAudio()) return;
+    try{
+      var t0 = audioCtx.currentTime + 0.01;
+      var notes = kind === "perimeter"
+        ? [[1568,0,.16],[1046,.17,.16],[1568,.34,.16],[1046,.51,.16],[1568,.68,.16],[1046,.85,.24]]
+        : [[659,0,.22],[659,.34,.22],[880,.68,.3]];
+      notes.forEach(function(n){
+        var start = t0 + n[1];
+        [[n[0],"square",0.85],[n[0]*2,"sine",0.35]].forEach(function(part){
+          var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+          o.type = part[1]; o.frequency.value = part[0];
+          g.gain.setValueAtTime(0.0001, start);
+          g.gain.exponentialRampToValueAtTime(part[2], start + 0.012);
+          g.gain.setValueAtTime(part[2], start + n[2] - 0.05);
+          g.gain.exponentialRampToValueAtTime(0.0001, start + n[2]);
+          o.connect(g); g.connect(masterGain);
+          o.start(start); o.stop(start + n[2] + 0.03);
+        });
+      });
+    }catch(e){}
+  }
+  function flashScreen(){
+    var f = $("alertFlash");
+    f.classList.remove("go"); void f.offsetWidth; f.classList.add("go");
+  }
+  function updateAlarmUI(){
+    $("alarmBanner").classList.toggle("show", alarmActive);
+    $("btnMuteBanner").textContent = muted ? "إلغاء الكتم" : "كتم الصوت";
+    $("muteToggle").checked = muted;
+  }
+  function triggerAlarm(t, kind){
+    // Sound fires on EVERY captured body in an alert-enabled zone,
+    // immediately, at full volume. A zone the user muted captures
+    // silently (photo + log only) — the chip on the card says so.
+    // Perimeter/loiter alerts are explicitly armed by the user, so they
+    // always sound (unless globally muted) with their distinct pattern.
+    if (!kind && !zoneOf(t).alert){ flashScreen(); return; }
+    alertTotal++;
+    if (kind) playPatternAlert(kind); else playLoudAlert();
+    lastAlarmTone = performance.now();
+    flashScreen();
+    if (navigator.vibrate) navigator.vibrate([260, 110, 260]);
+    lastVibrate = performance.now();
+    if ($("alertToggle").checked){
+      alarmIds[t.id] = true;
+      alarmActive = true;
+      $("alarmText").textContent =
+        (kind === "perimeter" ? "عبور خط المحيط! جسم عبر الخط الذي رسمته: هدف " :
+         kind === "loiter" ? "بقاء طويل داخل منطقة المراقبة: هدف " :
+         "بدأ جسم بالحركة: هدف ") + label(t.id) + (t.label ? " (" + labelWord(t) + ")" : " (جسم متحرّك — لم يُصنَّف بعد)") +
+        " — " + zoneWord(t.ny) + "، " + dirWord(t.relBearing) +
+        (mode === "sweep" && heading !== null ? "، اتجاهه الحقيقي " + Math.round(t.bearing) + "° (" + cardinal(t.bearing) + ")" : "") +
+        ". صورته الملتقطة في سجل الرصد. الإنذار يتكرر حتى التأكيد أو مغادرة الجسم.";
+      updateAlarmUI();
+      setStatus("إنذار: تم رصد جسم", "err");
+    }
+  }
+  function stopAlarm(){
+    alarmIds = {};
+    if (!alarmActive) return;
+    alarmActive = false;
+    updateAlarmUI();
+    restoreStatus();
+  }
+  function ackAlarm(){
+    stopAlarm();
+    if (navigator.vibrate) navigator.vibrate(0);
+    addLog("أكّد المستخدم الرصد وأوقف الإنذار.");
+  }
+  function setMuted(v){ muted = !!v; updateAlarmUI(); }
+  function serviceAlarm(now){
+    if (!alarmActive) return;
+    var anyFresh = false;
+    for (var id in alarmIds){
+      for (var i = 0; i < targets.length; i++){
+        if (targets[i].id === Number(id) && targets[i].state === "moving" && now - targets[i].lastSeen < 2200) anyFresh = true;
+      }
+    }
+    if (!anyFresh){ stopAlarm(); return; }
+    if (now - lastAlarmTone > 1500){
+      lastAlarmTone = now;
+      playLoudAlert(); // repeat tone while the alarm banner is unacknowledged
+      flashScreen();
+    }
+    if (now - lastVibrate > 3000){
+      lastVibrate = now;
+      if (navigator.vibrate) navigator.vibrate([260, 110, 260]);
+    }
+  }
+
+  /* ---- helpers ---- */
+  function setStatus(text, cls){
+    $("statusText").textContent = text;
+    $("statusDot").className = "dot" + (cls ? " " + cls : "");
+  }
+  function restoreStatus(){
+    if (alarmActive){ setStatus("إنذار: تم رصد جسم", "err"); return; }
+    if (running && mode === "sweep") setStatus("وضع الرادار يعمل — دوّر الهاتف ببطء للمسح", "on");
+    else if (running) setStatus("الكاميرا الحية تراقب المشهد الآن", "on");
+    else setStatus("النظام في وضع الاستعداد — اختر طريقة البدء");
+  }
+  function showMsg(text, kind){
+    msgBox.textContent = text;
+    msgBox.className = "msg show " + (kind || "info");
+  }
+  function hideMsg(){ msgBox.className = "msg"; }
+  function nowTime(){
+    var d = new Date();
+    function p(n){ return (n < 10 ? "0" : "") + n; }
+    return p(d.getHours()) + ":" + p(d.getMinutes()) + ":" + p(d.getSeconds());
+  }
+  function label(id){ return "T-" + (id < 10 ? "0" : "") + id; }
+  function rangeWord(r){ return r < 0.38 ? "قريب" : (r < 0.7 ? "متوسط المدى" : "بعيد"); }
+  function dirWord(b){
+    if (Math.abs(b) < 12) return "أمام الكاميرا مباشرة";
+    return b > 0 ? "يمين المشهد" : "يسار المشهد";
+  }
+  function zoneWord(ny){
+    if (ny < 0.34) return "أعلى المشهد (سماء)";
+    if (ny > 0.66) return "أسفل المشهد (أرض)";
+    return "وسط المشهد";
+  }
+  function sizeWord(cells){ return cells < 25 ? "صغير" : (cells < 90 ? "متوسط" : "كبير"); }
+  function intensityWord(ratio){ return ratio < 1.6 ? "خفيفة" : (ratio < 2.8 ? "واضحة" : "قوية"); }
+  function moveWord(t){
+    var speed = Math.hypot(t.vx, t.vy) * 100;
+    if (speed < 3) return "شبه ثابت";
+    var parts = [];
+    if (Math.abs(t.vx) > 0.02) parts.push(t.vx > 0 ? "نحو اليمين" : "نحو اليسار");
+    if (Math.abs(t.vy) > 0.02) parts.push(t.vy < 0 ? "نحو الأعلى" : "نحو الأسفل");
+    if (!parts.length) parts.push("يتحرك ببطء");
+    return parts.join(" و") + " — سرعة تقديرية " + Math.round(speed) + "% من عرض المشهد/ثانية";
+  }
+  function approachWord(t){
+    if (t.areaRate > 0.35) return "يبدو مقترباً (تقدير)";
+    if (t.areaRate < -0.35) return "يبدو مبتعداً (تقدير)";
+    return "";
+  }
+
+  /* ---- real capture crop of the body ---- */
+  var capCanvas = document.createElement("canvas");
+  function gpsText(){
+    if (!gpsPos) return null;
+    return gpsPos.lat.toFixed(5) + "," + gpsPos.lon.toFixed(5) +
+      " ±" + Math.round(gpsPos.acc) + "m";
+  }
+  function stampText(t){
+    var parts = [(t ? label(t.id) + " " : "") + nowTime()];
+    if (t && mode === "sweep" && heading !== null)
+      parts.push("BRG " + Math.round(t.bearing) + "°");
+    else if (t) parts.push("REL " + Math.round(t.relBearing) + "°");
+    var g = gpsText();
+    parts.push(g ? "GPS " + g : "GPS: not granted");
+    return parts.join(" | ");
+  }
+  function captureCrop(box, t){
+    if (!running || video.readyState < 2 || !box) return null;
+    var vw = video.videoWidth, vh = video.videoHeight;
+    if (!vw || !vh) return null;
+    capCanvas.width = vw; capCanvas.height = vh;
+    var x = capCanvas.getContext("2d");
+    if (lowLight) x.filter = "brightness(1.45) contrast(1.18) saturate(1.12)";
+    if (facing === "user"){ x.translate(vw, 0); x.scale(-1, 1); }
+    x.drawImage(video, 0, 0, vw, vh);
+    x.filter = "none";
+    x.setTransform(1, 0, 0, 1, 0, 0);
+    var padX = box.w * 0.35 + 0.02, padY = box.h * 0.35 + 0.02;
+    var x0 = Math.max(0, box.x - padX), y0 = Math.max(0, box.y - padY);
+    var x1 = Math.min(1, box.x + box.w + padX), y1 = Math.min(1, box.y + box.h + padY);
+    var sw = Math.max(8, (x1 - x0) * vw), sh = Math.max(8, (y1 - y0) * vh);
+    var scale = Math.min(1, 480 / Math.max(sw, sh));
+    var crop = document.createElement("canvas");
+    crop.width = Math.round(sw * scale); crop.height = Math.round(sh * scale);
+    var cx2 = crop.getContext("2d");
+    cx2.drawImage(capCanvas, x0 * vw, y0 * vh, sw, sh, 0, 0, crop.width, crop.height);
+    // Real stamp burned into the photo: time, compass bearing in sweep
+    // mode (relative angle, labelled REL, in live mode), and GPS only
+    // when the user granted location — never invented coordinates.
+    var barH = Math.max(20, Math.round(crop.height * 0.12));
+    cx2.fillStyle = "rgba(0,0,0,.62)";
+    cx2.fillRect(0, crop.height - barH, crop.width, barH);
+    var txt = stampText(t);
+    var fs = Math.max(10, Math.round(barH * 0.52));
+    cx2.font = "600 " + fs + "px 'IBM Plex Mono',monospace";
+    while (cx2.measureText(txt).width > crop.width - 12 && fs > 8){
+      fs--; cx2.font = "600 " + fs + "px 'IBM Plex Mono',monospace";
+    }
+    cx2.fillStyle = stealth ? "#ffb3ab" : "#8cffc3";
+    cx2.textAlign = "left"; cx2.textBaseline = "middle"; cx2.direction = "ltr";
+    cx2.fillText(txt, 6, crop.height - barH / 2);
+    try{ return crop.toDataURL("image/jpeg", 0.85); }catch(e){ return null; }
+  }
+  function openLightbox(src, caption){
+    lightboxSrc = src; lightboxCaption = caption || "";
+    $("lightboxImg").src = src;
+    $("lightboxCap").textContent = caption || "";
+    $("lightbox").classList.add("show");
+  }
+
+  var captureCount = 0;
+  function addRailThumb(src, caption){
+    var empty = $("railEmpty"); if (empty) empty.remove();
+    var btn = document.createElement("button");
+    btn.type = "button"; btn.className = "rail-thumb new";
+    btn.title = caption || "صورة جسم ملتقط — اضغط للتكبير";
+    btn.setAttribute("aria-label", btn.title);
+    var img = document.createElement("img");
+    img.src = src; img.alt = caption || "صورة الجسم الملتقطة من الكاميرا";
+    btn.appendChild(img);
+    btn.addEventListener("click", function(){ openLightbox(img.src, caption); });
+    var rail = $("railThumbs");
+    rail.insertBefore(btn, rail.firstChild);
+    while (rail.children.length > 14) rail.removeChild(rail.lastChild);
+    captureCount++;
+    var badge = $("railBadge");
+    badge.textContent = captureCount;
+    badge.classList.remove("pop"); void badge.offsetWidth; badge.classList.add("pop");
+    return img;
+  }
+  // meta (captures): {id, title, titleUncls, chips:[...]}
+  function addLog(html, capture, captureCaption, meta){
+    var empty = $("logEmpty"); if (empty) empty.remove();
+    var li = document.createElement("li");
+    var t = document.createElement("time"); t.textContent = nowTime();
+    if (capture){
+      li.className = "capture-card new";
+      var img = document.createElement("img");
+      img.className = "capture-thumb";
+      img.src = capture;
+      img.alt = captureCaption || "صورة الجسم الملتقطة من الكاميرا لحظة الرصد";
+      img.title = "اضغط للتكبير";
+      img.addEventListener("click", function(){ openLightbox(img.src, captureCaption); });
+      li.appendChild(img);
+      var metaRow = document.createElement("div"); metaRow.className = "cap-meta";
+      metaRow.innerHTML = "<span class='id mono'>" + ((meta && meta.id) || "") + "</span>";
+      metaRow.appendChild(t);
+      li.appendChild(metaRow);
+      var title = document.createElement("div"); title.className = "cap-title";
+      if (meta && meta.title) title.innerHTML = meta.title;
+      else title.innerHTML = html;
+      li.appendChild(title);
+      if (meta && meta.chips && meta.chips.length){
+        var chips = document.createElement("div"); chips.className = "cap-chips";
+        meta.chips.forEach(function(c){
+          var sp = document.createElement("span"); sp.innerHTML = c; chips.appendChild(sp);
+        });
+        li.appendChild(chips);
+      }
+      var acts = document.createElement("div"); acts.className = "cap-actions";
+      [["تكبير", function(){ openLightbox(img.src, captureCaption); }],
+       ["تنزيل", function(){ downloadCapture(img.src, "radar-" + ((meta && meta.id) || "capture") + ".jpg"); }],
+       ["مشاركة", function(){ shareCapture(img.src, captureCaption); }]].forEach(function(pair){
+        var b = document.createElement("button");
+        b.type = "button"; b.textContent = pair[0];
+        b.addEventListener("click", pair[1]);
+        acts.appendChild(b);
+      });
+      li.appendChild(acts);
+      li._railImg = addRailThumb(capture, captureCaption);
+    } else {
+      li.className = "log-note";
+      var span = document.createElement("span"); span.innerHTML = html;
+      li.appendChild(t); li.appendChild(span);
+    }
+    var log = $("log");
+    log.insertBefore(li, log.firstChild);
+    while (log.children.length > 40) log.removeChild(log.lastChild);
+    events++;
+    $("statEvents").textContent = events;
+    $("logCount").textContent = events + " حدث";
+    return li;
+  }
+
+  /* ---- targets: two states per body (RadarCore decides) ----
+     watch  = stationary: quiet amber watch box only. NEVER captured,
+              NEVER any sound.
+     moving = sustained coherent displacement confirmed by RadarCore.
+              The capture event below is the ONLY place a body is
+              captured + sounded: once per movement episode. */
+  function captureTarget(t, now, opts){
+    opts = opts || {};
+    var reason = opts.reason || "بدء حركة";
+    var capture = captureCrop(t.box, t);
+    var caption = "هدف " + label(t.id) + (t.label ? " — " + labelWord(t) : " — جسم متحرّك لم يُصنَّف") +
+      "، " + reason + "، " + zoneWord(t.ny) + "، " + nowTime() +
+      (gpsPos ? "، GPS " + gpsText() : "، بدون إحداثيات GPS (لم يُمنح إذن الموقع)");
+    var li = addLog("", capture, caption,
+      { id: label(t.id),
+        title: t.label ? labelWord(t) : "<span class='uncls'>جسم متحرّك — لم يُصنَّف</span>",
+        chips: [opts.chip || "بدأ الحركة — تم الالتقاط والتنبيه",
+                mode === "sweep"
+                  ? "الاتجاه الحقيقي <b class='mono'>" + Math.round(t.bearing) + "°</b> " + cardinal(t.bearing)
+                  : "الاتجاه النسبي <b class='mono'>" + Math.round(t.relBearing) + "°</b>",
+                zoneWord(t.ny), dirWord(t.relBearing),
+                rangeWord(t.range) + " <b class='mono'>" + Math.round(t.range * 100) + "%</b>",
+                "حجم " + sizeWord(t.sizeCells) + " — شدة " + intensityWord(t.meanRatio),
+                gpsPos ? "GPS <b class='mono'>" + gpsText() + "</b>"
+                       : "بدون إحداثيات GPS — لم يُمنح إذن الموقع",
+                opts.soundKind ? "تنبيه " + reason + " — صوت مميّز مفعّل"
+                  : zoneOf(t).name + (zoneOf(t).alert ? " — صوت التنبيه مفعّل" : " — بدون صوت (تنبيه المنطقة مغلق)") ] });
+    capturedIds[t.id] = true;
+    captureWallTimes.push(Date.now());
+    renderTimeline();
+    if (!targetMeta[t.id]) targetMeta[t.id] = { first: Date.now(), last: Date.now() };
+    if (capture){ targetMeta[t.id].snapshot = capture; targetMeta[t.id].caption = caption; }
+    if (capture){
+      t.captureImg = li.querySelector("img.capture-thumb");
+      t.railImg = li._railImg;
+      t.captureArea = t.box ? t.box.w * t.box.h : 0;
+    }
+    reportCaptures.push({
+      id: label(t.id), at: Date.now(), reason: reason,
+      label: t.label ? labelWord(t) : "جسم متحرّك — لم يُصنَّف",
+      zone: zoneWord(t.ny) + " • " + zoneOf(t).name,
+      bearing: mode === "sweep" && heading !== null
+        ? Math.round(t.bearing) + "° (" + cardinal(t.bearing) + ") — بوصلة حقيقية"
+        : Math.round(t.relBearing) + "° — نسبي لمجال الكاميرا",
+      range: rangeWord(t.range) + " " + Math.round(t.range * 100) + "% (تقدير نسبي)",
+      gps: gpsPos ? gpsText() : null, img: capture, caption: caption
+    });
+    if (reportCaptures.length > 40) reportCaptures.shift();
+    registerClip(li, t);
+    triggerAlarm(t, opts.soundKind);   // loud sound, once per episode
+    return li;
+  }
+  function handleCoreEvents(events){
+    events.forEach(function(ev){
+      if (ev.type === "capture"){
+        captureTarget(ev.target, performance.now());
+      } else if (ev.type === "expired"){
+        delete alarmIds[ev.target.id];
+        delete targetMeta[ev.target.id];
+        if (selectedId === ev.target.id) selectedId = null;
+        if (running && mode !== "sweep" && ev.wasMoving && ev.target.lastCaptureAt > 0)
+          addLog("غادر الهدف المتحرّك <b class='mono'>" + label(ev.target.id) + "</b> المشهد.");
+      }
+    });
+  }
+  function syncTargetUi(now){
+    targets = detector.targets;
+    targets.forEach(function(t){
+      if (!targetMeta[t.id]) targetMeta[t.id] = { first: Date.now(), last: Date.now() };
+      if (now - t.lastSeen < 2600) targetMeta[t.id].last = Date.now();
+      if (t.state !== "moving") watchIds[t.id] = true;
+      if (now - t.lastSeen < 2600 &&
+          (!t.history.length || now - t.history[t.history.length - 1].t > 160)){
+        t.history.push({ bearing: t.bearing, range: t.range, t: now });
+        if (t.history.length > 24) t.history.shift();
+      }
+      if (t.box && t.state === "moving" && t.captureImg &&
+          now - t.lastCaptureAt < 6000 &&
+          t.box.w * t.box.h > t.captureArea * 1.9){
+        var fresh = captureCrop(t.box, t);
+        if (fresh){
+          t.captureImg.src = fresh; t.captureArea = t.box.w * t.box.h;
+          if (t.railImg) t.railImg.src = fresh;
+        }
+      }
+    });
+  }
+
+  /* ===== advanced intelligence tools (real data only) ===== */
+
+  /* ---- perimeter line + loitering (live fixed camera only) ---- */
+  function sideWord(side){ return side === "A" ? "الجهة (أ)" : "الجهة (ب)"; }
+  function checkPerimeterAndLoiter(now){
+    if (mode !== "live" || !running) return;
+    var loiterNote = null;
+    targets.forEach(function(t){
+      var fresh = now - t.lastSeen < 1800 && !!t.box;
+      if (perimeter){
+        if (fresh){
+          var ev = perimTracker.update(t.id, t.nx, t.ny, t.state === "moving", now);
+          if (ev){
+            var dirTxt = "من " + sideWord(ev.fromSide) + " إلى " + sideWord(ev.toSide) +
+              "، " + moveWord(t);
+            reportEvents.push({ at: Date.now(), kind: "عبور خط المحيط",
+              text: "هدف " + label(t.id) + " عبر خط المحيط " + dirTxt });
+            captureTarget(t, now, { reason: "عبور خط المحيط", soundKind: "perimeter",
+              chip: "عبور خط المحيط — " + dirTxt });
+            showMsg("عبور خط المحيط: هدف " + label(t.id) + " عبر الخط " + dirTxt +
+              ". التُقطت صورته ومقطعه في السجل على اليمين.", "info");
+          }
+        } else perimTracker.forget(t.id);
+      }
+      if (loiterEnabled){
+        var inside = false, zoneName = "";
+        if (fresh){
+          if (zones.rect){
+            var r = zones.rect;
+            inside = t.nx >= r.x && t.nx <= r.x + r.w && t.ny >= r.y && t.ny <= r.y + r.h;
+            zoneName = "المنطقة المرسومة";
+          } else if (t.ny < 0.34 && zones.sky){ inside = true; zoneName = "منطقة السماء"; }
+          else if (t.ny > 0.66 && zones.ground){ inside = true; zoneName = "منطقة الأرض"; }
+        }
+        var res = loiterTracker.update(t.id, inside, now);
+        if (inside && res.durationSec >= 2 && !loiterNote)
+          loiterNote = "هدف " + label(t.id) + " داخل " + zoneName + " منذ " +
+            Math.round(res.durationSec) + " ثانية (التنبيه عند " + loiterSecs + " ثانية).";
+        if (res.due){
+          reportEvents.push({ at: Date.now(), kind: "بقاء طويل",
+            text: "هدف " + label(t.id) + " بقي داخل " + zoneName + " " +
+              Math.round(res.durationSec) + " ثانية" });
+          captureTarget(t, now, { reason: "بقاء طويل داخل " + zoneName,
+            soundKind: "loiter",
+            chip: "بقاء طويل — " + Math.round(res.durationSec) + " ثانية داخل " + zoneName });
+          showMsg("تنبيه بقاء: هدف " + label(t.id) + " بقي داخل " + zoneName + " " +
+            Math.round(res.durationSec) + " ثانية. التُقطت صورته ومقطعه في السجل.", "info");
+        }
+      }
+    });
+    var lm = $("loiterMsg");
+    if (lm) lm.textContent = !loiterEnabled
+      ? "تنبيه البقاء الطويل متوقف."
+      : (loiterNote || "لا جسم يتراكم عليه وقت بقاء الآن داخل منطقة المراقبة.");
+  }
+
+  /* ---- digital follow: zoom/pan the real camera view onto a target ---- */
+  function updateFollowUI(){
+    var on = followId !== null;
+    $("btnFollow").setAttribute("aria-pressed", on ? "true" : "false");
+    $("btnFollow").textContent = on
+      ? "🎯 إيقاف التتبّع الرقمي (مقفل على " + label(followId) + ")"
+      : "🎯 قفل التتبّع على الجسم المحدد";
+    $("btnDetailFollow").setAttribute("aria-pressed", on ? "true" : "false");
+    $("btnDetailFollow").textContent = on && followId === selectedId
+      ? "🎯 إيقاف التتبّع الرقمي" : "🎯 تتبّع رقمي مقفل على هذا الجسم";
+    $("followMsg").textContent = on
+      ? "التتبّع الرقمي مقفل على هدف " + label(followId) +
+        " — الصورة مكبّرة رقمياً وتتحرك مع مربعه الحقيقي. اضغط الزر مجدداً للعودة للعرض الكامل."
+      : "اضغط جسماً على الرادار أو الكاميرا لتحديده، ثم اقفل التتبّع عليه.";
+  }
+  function setFollow(id){
+    followId = id; followLostSince = 0;
+    updateFollowUI();
+  }
+  function updateFollow(now){
+    var stage = $("camStage");
+    if (!stage) return;
+    var desired = { z: 1, tx: 0, ty: 0 };
+    if (followId !== null){
+      var t = null;
+      targets.forEach(function(x){ if (x.id === followId) t = x; });
+      if (t && t.box && now - t.lastSeen < 3000){
+        desired.z = followZoom;
+        desired.tx = Math.max(1 - followZoom, Math.min(0, 0.5 - followZoom * t.nx));
+        desired.ty = Math.max(1 - followZoom, Math.min(0, 0.5 - followZoom * t.ny));
+        followLostSince = 0;
+      } else {
+        if (!followLostSince) followLostSince = now;
+        if (now - followLostSince > 3500){
+          setFollow(null);
+          showMsg("فُقد الجسم المتتبَّع رقمياً (غادر المشهد أو انتهى تتبّعه) — عاد عرض الكاميرا كاملاً تلقائياً.", "info");
+        } else desired = { z: followCur.z, tx: followCur.tx, ty: followCur.ty };
+      }
+    }
+    followCur.z += (desired.z - followCur.z) * 0.16;
+    followCur.tx += (desired.tx - followCur.tx) * 0.16;
+    followCur.ty += (desired.ty - followCur.ty) * 0.16;
+    if (Math.abs(desired.z - followCur.z) < 0.004){
+      followCur.z = desired.z; followCur.tx = desired.tx; followCur.ty = desired.ty;
+    }
+    stage.style.transform = followCur.z > 1.004
+      ? "translate(" + (followCur.tx * 100) + "%, " + (followCur.ty * 100) + "%) scale(" + followCur.z + ")"
+      : "";
+  }
+
+  /* ---- video clip around each capture (MediaRecorder, real stream) ----
+     A rolling ~5 s segment records continuously; the segment containing
+     a capture (extended to include ~2.5 s after it) is attached to the
+     capture card. Attached clips stay with their capture card for the session;
+     unattached segments are discarded. Page memory only. */
+  function clipExt(){ return clipMime.indexOf("mp4") >= 0 ? "mp4" : "webm"; }
+  function updateClipUI(){
+    var msg = $("clipMsg");
+    if (!clipsEnabled){
+      msg.textContent = "تسجيل المقاطع متوقف — الالتقاطات صور مختومة فقط.";
+    } else if (clipSupported === false){
+      msg.textContent = "بصراحة: هذا المتصفح لا يدعم تسجيل فيديو من الكاميرا (MediaRecorder)، فلن تُرفق مقاطع بالالتقاطات — الصور المختومة والصوت يعملان كالمعتاد. جرّب متصفحاً حديثاً آخر إن احتجت المقاطع.";
+    } else if (clipRecorder){
+      msg.textContent = "تسجيل المقاطع يعمل: يُسجَّل مقطع حقيقي حول كل التقاط ويظهر في بطاقته للتشغيل والتنزيل.";
+    } else {
+      msg.textContent = "سيبدأ تسجيل المقاطع مع تشغيل الكاميرا إن دعم متصفحك التسجيل، وسيُعلن هنا بصراحة إن لم يدعمه.";
+    }
+  }
+  function startClipSegment(){
+    if (!clipsEnabled || !running || !stream || clipRecorder) return;
+    if (typeof MediaRecorder === "undefined"){ clipSupported = false; updateClipUI(); return; }
+    var candidates = ["video/webm;codecs=vp9", "video/webm;codecs=vp8",
+                      "video/webm", "video/mp4"];
+    clipMime = "";
+    for (var i = 0; i < candidates.length; i++){
+      try{
+        if (MediaRecorder.isTypeSupported(candidates[i])){ clipMime = candidates[i]; break; }
+      }catch(e){}
+    }
+    if (!clipMime){ clipSupported = false; updateClipUI(); return; }
+    try{
+      clipRecorder = new MediaRecorder(stream,
+        { mimeType: clipMime, videoBitsPerSecond: 2500000 });
+    }catch(e){ clipSupported = false; clipRecorder = null; updateClipUI(); return; }
+    clipSupported = true;
+    clipChunks = [];
+    clipSegStart = Date.now();
+    clipRecorder.ondataavailable = function(e){
+      if (e.data && e.data.size) clipChunks.push(e.data);
+    };
+    clipRecorder.onstop = onClipSegmentStop;
+    try{ clipRecorder.start(500); }catch(e){
+      clipSupported = false; clipRecorder = null; updateClipUI(); return;
+    }
+    clearTimeout(clipTimer);
+    clipTimer = setTimeout(rotateClipSegment, 5000);
+    updateClipUI();
+  }
+  function rotateClipSegment(){
+    if (clipRecorder && clipRecorder.state === "recording"){
+      try{ clipRecorder.stop(); }catch(e){}
+    }
+  }
+  function stopClipRecorder(){
+    clearTimeout(clipTimer);
+    rotateClipSegment();
+  }
+  function onClipSegmentStop(){
+    var blob = new Blob(clipChunks, { type: clipMime || "video/webm" });
+    var segStart = clipSegStart, segEnd = Date.now();
+    var mine = clipPending.filter(function(p){ return p.at >= segStart - 250 && p.at <= segEnd; });
+    clipPending = clipPending.filter(function(p){ return mine.indexOf(p) < 0; });
+    clipRecorder = null; clipChunks = [];
+    mine.forEach(function(p){ attachClip(p, blob, segStart, segEnd); });
+    if (running && clipsEnabled && stream) startClipSegment();
+    else updateClipUI();
+  }
+  function registerClip(li, t){
+    if (!li) return;
+    var note = document.createElement("div");
+    note.className = "cap-note";
+    if (!clipsEnabled){
+      note.innerHTML = "<b>المقطع:</b> تسجيل المقاطع متوقف من الإعدادات.";
+      li.appendChild(note); return;
+    }
+    if (clipSupported === false || typeof MediaRecorder === "undefined"){
+      note.innerHTML = "<b>المقطع:</b> غير متاح — هذا المتصفح لا يدعم تسجيل فيديو من الكاميرا.";
+      li.appendChild(note); return;
+    }
+    if (!clipRecorder){
+      note.innerHTML = "<b>المقطع:</b> لم يكن التسجيل يعمل لحظة الالتقاط، فلا مقطع لهذا الالتقاط.";
+      li.appendChild(note); return;
+    }
+    note.innerHTML = "<b>المقطع:</b> جارٍ تجهيز مقطع الفيديو الحقيقي حول لحظة الالتقاط…";
+    li.appendChild(note);
+    clipPending.push({ li: li, note: note, at: Date.now(), id: label(t.id) });
+    // keep recording at least ~2.5 s past the capture (segment cap 8 s)
+    var elapsed = Date.now() - clipSegStart;
+    var delay = Math.max(600, Math.min(8000 - elapsed, Math.max(5000 - elapsed, 2500)));
+    clearTimeout(clipTimer);
+    clipTimer = setTimeout(rotateClipSegment, delay);
+  }
+  function attachClip(p, blob, segStart, segEnd){
+    if (!p.li.isConnected) return;
+    var url = URL.createObjectURL(blob);
+    var vid = document.createElement("video");
+    vid.className = "clip-video";
+    vid.controls = true; vid.playsInline = true; vid.preload = "metadata";
+    vid.src = url;
+    vid.setAttribute("aria-label", "مقطع فيديو حقيقي حول التقاط هدف " + p.id);
+    p.note.innerHTML = "<b>مقطع حقيقي حول الالتقاط</b> — من " + wallTime(segStart) +
+      " إلى " + wallTime(segEnd) + " (" + Math.max(1, Math.round((segEnd - segStart) / 1000)) +
+      " ثوانٍ من كاميرتك، يشمل ما قبل لحظة الالتقاط وما بعدها):";
+    p.li.appendChild(vid);
+    var acts = document.createElement("div"); acts.className = "cap-actions";
+    var b = document.createElement("button");
+    b.type = "button"; b.textContent = "تنزيل المقطع";
+    b.addEventListener("click", function(){
+      var a = document.createElement("a");
+      a.download = "radar-" + p.id + "-clip." + clipExt();
+      a.href = url;
+      document.body.appendChild(a); a.click(); a.remove();
+    });
+    acts.appendChild(b);
+    p.li.appendChild(acts);
+  }
+
+  /* ---- GPS stamp: only with the user's explicit permission ---- */
+  function updateGpsUI(){
+    var btn = $("btnGps"), msg = $("gpsMsg");
+    btn.setAttribute("aria-pressed", gpsState === "on" || gpsState === "waiting" ? "true" : "false");
+    btn.textContent = (gpsState === "on" || gpsState === "waiting")
+      ? "📍 إيقاف ختم موقع GPS" : "📍 تفعيل ختم موقع GPS";
+    if (gpsState === "on" && gpsPos)
+      msg.textContent = "ختم GPS يعمل بإذنك: موقعك الحالي " + gpsText() +
+        " — تُختم به الالتقاطات الجديدة مع دقّته الحقيقية. أوقفه في أي وقت من الزر.";
+    else if (gpsState === "waiting")
+      msg.textContent = "جارٍ طلب إذن الموقع من المتصفح… اسمح به ليُختم موقعك الحقيقي على الالتقاطات.";
+    else if (gpsState === "denied")
+      msg.textContent = "رُفض إذن الموقع أو تعذّر تحديده — الالتقاطات تُختم بالوقت والاتجاه فقط وبدون أي إحداثيات. يمكنك السماح بالموقع من إعدادات المتصفح ثم إعادة التفعيل.";
+    else if (gpsState === "unsupported")
+      msg.textContent = "هذا المتصفح لا يدعم تحديد الموقع — الالتقاطات تُختم بالوقت والاتجاه فقط وبدون إحداثيات.";
+    else
+      msg.textContent = "ختم GPS غير مفعّل — الالتقاطات تُختم بالوقت والاتجاه فقط، وبدون أي إحداثيات.";
+  }
+  function toggleGps(){
+    if (gpsState === "on" || gpsState === "waiting"){
+      if (gpsWatchId !== null && navigator.geolocation)
+        navigator.geolocation.clearWatch(gpsWatchId);
+      gpsWatchId = null; gpsPos = null; gpsState = "off";
+      updateGpsUI();
+      return;
+    }
+    if (!navigator.geolocation){ gpsState = "unsupported"; updateGpsUI(); return; }
+    gpsState = "waiting"; updateGpsUI();
+    gpsWatchId = navigator.geolocation.watchPosition(function(pos){
+      gpsPos = { lat: pos.coords.latitude, lon: pos.coords.longitude,
+                 acc: pos.coords.accuracy || 0, at: Date.now() };
+      gpsState = "on"; updateGpsUI();
+    }, function(){
+      gpsPos = null; gpsState = "denied"; updateGpsUI();
+    }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 });
+  }
+
+  /* ---- session report export (built from real session data) ---- */
+  function escHtml(s){
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){
+      return { "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c];
+    });
+  }
+  function exportReport(){
+    if (!reportCaptures.length && !reportEvents.length){
+      showMsg("لا بيانات جلسة بعد لتصديرها — شغّل النظام والتقط جسماً متحركاً أولاً، ثم نزّل التقرير.", "info");
+      return;
+    }
+    var now = new Date();
+    var zoneTxt = "تنبيه السماء: " + (zones.sky ? "مفعّل" : "مغلق") +
+      "، تنبيه الأرض: " + (zones.ground ? "مفعّل" : "مغلق") +
+      "، المنطقة المرسومة: " + (zones.rect
+        ? "موجودة (تنبيهها " + (zones.custom ? "مفعّل" : "مغلق") + ")" : "لا توجد") +
+      "، خط المحيط: " + (perimeter ? "مرسوم" : "لا يوجد") +
+      "، تنبيه البقاء: " + (loiterEnabled ? "مفعّل عند " + loiterSecs + " ثانية" : "متوقف");
+    var rows = reportCaptures.map(function(c){
+      return "<tr><td>" + escHtml(wallTime(c.at)) + "</td><td>" + escHtml(c.id) +
+        "</td><td>" + escHtml(c.reason) + "</td><td>" + escHtml(c.label) +
+        "</td><td>" + escHtml(c.zone) + "</td><td>" + escHtml(c.bearing) +
+        "</td><td>" + escHtml(c.range) + "</td><td>" +
+        escHtml(c.gps || "بدون إحداثيات — لم يُمنح إذن الموقع وقت الالتقاط") +
+        "</td></tr>";
+    }).join("");
+    var evRows = reportEvents.map(function(e){
+      return "<tr><td>" + escHtml(wallTime(e.at)) + "</td><td>" + escHtml(e.kind) +
+        "</td><td>" + escHtml(e.text) + "</td></tr>";
+    }).join("");
+    var cards = reportCaptures.map(function(c){
+      return "<figure>" + (c.img ? "<img src='" + c.img + "' alt=''>" : "") +
+        "<figcaption>" + escHtml(c.caption) + "</figcaption></figure>";
+    }).join("");
+    var html = "<!doctype html><html lang='ar' dir='rtl'><head><meta charset='utf-8'>" +
+      "<title>تقرير جلسة رادار الكاميرا</title><style>" +
+      "body{font-family:Tahoma,Arial,sans-serif;background:#07120d;color:#e8f4ee;margin:24px;line-height:1.8}" +
+      "h1{color:#2bff8f}table{border-collapse:collapse;width:100%;margin:12px 0}" +
+      "th,td{border:1px solid #1d4a34;padding:7px 10px;text-align:right;font-size:14px}" +
+      "th{background:#0d2a1c}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}" +
+      "figure{margin:0}img{width:100%;border-radius:10px;border:2px solid #2bff8f}" +
+      "figcaption{font-size:13px;color:#bfe9d2;margin-top:6px}.note{color:#93b3a6;font-size:13px}" +
+      "</style></head><body>" +
+      "<h1>تقرير جلسة رادار الكاميرا</h1>" +
+      "<p>أُنشئ: " + escHtml(now.toLocaleString("ar")) +
+      " — بداية الجلسة: " + escHtml(wallTime(sessionStartWall)) +
+      " — مدتها حتى التصدير: " + escHtml(fmtDuration(Date.now() - sessionStartWall)) + "</p>" +
+      "<p>أجسام ملتقطة: " + Object.keys(capturedIds).length +
+      " — تنبيهات صوتية: " + alertTotal +
+      " — أحداث رصد: " + events +
+      " — أجسام تحت المراقبة خلال الجلسة: " + Object.keys(watchIds).length + "</p>" +
+      "<p>إعدادات المناطق والأدوات: " + escHtml(zoneTxt) + "</p>" +
+      "<p>الخط الزمني للالتقاطات: " +
+      escHtml(captureWallTimes.map(wallTime).join(" • ") || "لا التقاطات") + "</p>" +
+      "<h2>الالتقاطات</h2><table><tr><th>الوقت</th><th>الهدف</th><th>سبب الالتقاط</th>" +
+      "<th>التصنيف</th><th>المنطقة</th><th>الاتجاه</th><th>المدى</th><th>GPS</th></tr>" +
+      (rows || "<tr><td colspan='8'>لا التقاطات</td></tr>") + "</table>" +
+      "<h2>عبور خط المحيط وتنبيهات البقاء</h2><table><tr><th>الوقت</th><th>النوع</th><th>التفاصيل</th></tr>" +
+      (evRows || "<tr><td colspan='3'>لا أحداث عبور أو بقاء</td></tr>") + "</table>" +
+      "<h2>صور الالتقاطات المختومة</h2><div class='grid'>" + cards + "</div>" +
+      "<p class='note'>كل البيانات في هذا التقرير من كاميرا ومستشعرات جهازك الفعلية خلال الجلسة. " +
+      "المدى تقدير نسبي وليس قياس مسافة. إحداثيات GPS تظهر فقط حيث منحت إذن الموقع. " +
+      "لا رؤية عبر الجدران ولا وصول لراديو WiFi — الكاميرا ترى الضوء فقط.</p>" +
+      "</body></html>";
+    var blob = new Blob([html], { type: "text/html;charset=utf-8" });
+    var a = document.createElement("a");
+    a.download = "radar-session-report.html";
+    a.href = URL.createObjectURL(blob);
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(a.href); }, 4000);
+    showMsg("نُزِّل تقرير الجلسة الحقيقي: " + reportCaptures.length + " التقاطاً و" +
+      reportEvents.length + " حدث عبور/بقاء، مع الصور المختومة والخط الزمني.", "info");
+  }
+
+  /* ---- COCO-SSD ---- */
+  function setAiStatus(text, cls){
+    $("aiStatusText").textContent = text;
+    $("aiStatus").className = "ai-status" + (cls ? " " + cls : "");
+    $("btnAiRetry").hidden = cls !== "failed";
+  }
+  function loadAiModel(){
+    if (aiState === "loading" || aiState === "ready") return;
+    if (typeof cocoSsd === "undefined" || typeof tf === "undefined"){
+      aiState = "failed";
+      setAiStatus("تعذّر تحميل نموذج التعرّف على الأجسام (مكتبته لم تصل — لا إنترنت أو محجوبة). يعمل كشف الحركة الحقيقي وحده الآن، والأجسام تظهر «جسم متحرّك — لم يُصنَّف» بدون أي تسمية مختلَقة، مع صورتها الملتقطة.", "failed");
+      return;
+    }
+    aiState = "loading";
+    setAiStatus("جارٍ تحميل نموذج التعرّف على الأجسام (COCO-SSD) ليعمل على جهازك… كشف الحركة الحقيقي يعمل من الآن.", "");
+    cocoSsd.load({ base: "mobilenet_v2" }).then(function(model){
+      aiModel = model; aiState = "ready";
+      setAiStatus("نموذج التعرّف جاهز ويعمل على جهازك (COCO-SSD): يسمّي الجسم — إنسان، طائر، طيّارة، سيارة… — بثقته الحقيقية فقط، ويضع مربع مراقبة على الثابت بلا صوت، فإذا تحرك التُقط ونبّه. ما لا يعرفه يبقى «لم يُصنَّف».", "ready");
+    }).catch(function(){
+      aiState = "failed";
+      setAiStatus("تعذّر تحميل نموذج التعرّف على الأجسام (أوزانه لم تصل — لا إنترنت أو محجوبة). يعمل كشف الحركة الحقيقي وحده الآن، والأجسام تظهر «جسم متحرّك — لم يُصنَّف» بدون أي تسمية مختلَقة، مع صورتها الملتقطة.", "failed");
+    });
+  }
+  function handlePredictions(preds){
+    var vw = video.videoWidth, vh = video.videoHeight;
+    if (!vw || !vh) return;
+    var now = performance.now();
+    preds.forEach(function(p){
+      if (!CLASS_AR[p.class] || p.score < 0.45) return;
+      var bx = p.bbox[0] / vw, by = p.bbox[1] / vh;
+      var bw = p.bbox[2] / vw, bh = p.bbox[3] / vh;
+      if (facing === "user") bx = 1 - bx - bw;
+      var box = { x: bx, y: by, w: bw, h: bh };
+      // Labelling alone NEVER captures or sounds: RadarCore keeps a
+      // stationary recognised body as a quiet watch box and promotes
+      // only on real displacement.
+      var events = detector.addExternal(box, p.class, p.score, now,
+        { mode: mode, heading: heading });
+      handleCoreEvents(events);
+    });
+    syncTargetUi(now);
+  }
+  function runAi(now){
+    if (!running || aiState !== "ready" || aiBusy || video.readyState < 2) return;
+    if (mode === "sweep" && headingRate > 22) return;
+    if (now - lastAi < 550) return;
+    lastAi = now; aiBusy = true;
+    aiModel.detect(video, 20, 0.45).then(function(preds){
+      aiBusy = false;
+      if (running) handlePredictions(preds);
+    }).catch(function(){
+      aiBusy = false;
+      aiState = "failed";
+      setAiStatus("توقّف نموذج التعرّف عن العمل على هذا الجهاز. يستمر كشف الحركة الحقيقي وحده، والأجسام الجديدة تظهر «لم يُصنَّف» بدون تسمية مختلَقة.", "failed");
+    });
+  }
+
+  /* ---- real motion detection (RadarCore) ---- */
+  function processFrame(){
+    if (!running || video.readyState < 2) return;
+    if (mode === "sweep" && headingRate > 22){
+      // Rotating too fast: scene flow would masquerade as bodies.
+      // Pause detection (targets stay on the radar) until the sweep
+      // slows; the core's scene-change guard handles the resume frame.
+      var nowF = performance.now();
+      if (nowF - lastGlobalNote > 9000){
+        lastGlobalNote = nowF;
+        showMsg("تدوير سريع جداً للهاتف — أوقف النظام الرصد مؤقتاً حتى لا يُحتسب تدفق المشهد أهدافاً. دوّر ببطء وسيستأنف الرصد تلقائياً.", "info");
+      }
+      drawOverlay();
+      return;
+    }
+    var mirror = (facing === "user");
+    pctx.save();
+    if (mirror){ pctx.translate(PROC_W, 0); pctx.scale(-1, 1); }
+    pctx.drawImage(video, 0, 0, PROC_W, PROC_H);
+    pctx.restore();
+    var data;
+    try{ data = pctx.getImageData(0, 0, PROC_W, PROC_H).data; }
+    catch(e){ return; }
+    var gray = new Float32Array(PROC_W * PROC_H);
+    if (lowLight && !lowLightLut){
+      lowLightLut = new Float32Array(256);
+      for (var lv = 0; lv < 256; lv++)
+        lowLightLut[lv] = Math.max(0, Math.min(255, (255 * Math.pow(lv / 255, 0.5) - 128) * 1.12 + 128));
+    }
+    for (var i = 0, j = 0; i < data.length; i += 4, j++){
+      var g = data[i] * 0.299 + data[i+1] * 0.587 + data[i+2] * 0.114;
+      gray[j] = lowLight ? lowLightLut[Math.round(g)] : g;
+    }
+    // Real scene noise floor: median frame-to-frame difference.
+    if (prevGray && prevGray.length === gray.length){
+      var diffs = [];
+      for (var di = 0; di < gray.length; di += 7)
+        diffs.push(Math.abs(gray[di] - prevGray[di]));
+      diffs.sort(function(a, b){ return a - b; });
+      noiseMedian = diffs[diffs.length >> 1] || 0;
+      if (calibActive){
+        calibSamples.push(noiseMedian);
+        if (calibSamples.length >= 24) finishCalibration();
+      }
+    }
+    var prevForHeat = prevGray;
+    prevGray = gray;
+    var now = performance.now();
+    var res = detector.process(gray, PROC_W, PROC_H, now,
+      { mode: mode, heading: heading });
+    motionLevel = res.activeFraction;
+    handleCoreEvents(res.events);
+    syncTargetUi(now);
+    // Heatmap accumulates real motion all session (toggle only shows it);
+    // guard frames (shake / scene change) never accumulate.
+    if (prevForHeat && !res.guard)
+      heatMax = RadarIntel.accumulateHeat(heatGrid, gray, prevForHeat,
+        PROC_W, PROC_H, res.shiftX, res.shiftY, res.threshold);
+    if (flowEnabled){
+      flowTick++;
+      if (prevFlowGray && flowTick % 2 === 0)
+        flowVectors = RadarIntel.computeFlow(gray, prevFlowGray, PROC_W, PROC_H);
+      prevFlowGray = gray;
+    } else { flowVectors = []; prevFlowGray = null; }
+    checkPerimeterAndLoiter(now);
+    if (res.guard && now - lastGlobalNote > 9000){
+      lastGlobalNote = now;
+      showMsg(mode === "sweep"
+        ? "تدوير سريع للهاتف أو تغيّر شامل في المشهد — أوقف النظام إنشاء الأهداف مؤقتاً ولم يُحتسب أي جسم. دوّر الهاتف ببطء أكثر."
+        : "اهتزاز أو تغيّر شامل في المشهد (حركة الكاميرا أو الإضاءة) — أوقف النظام إنشاء الأهداف مؤقتاً ولم يُحتسب أي جسم. ثبّت الجهاز لرصد أدق.", "info");
+    }
+    drawOverlay();
+  }
+
+  // Camera boxes follow every body: amber dashed = stationary, watch
+  // only (no capture, no sound); green solid = moving, captured+alerted.
+  function drawOverlay(){
+    var w = camBox.clientWidth, h = camBox.clientHeight;
+    if (!w || !h) return;
+    if (overlay.width !== w || overlay.height !== h){ overlay.width = w; overlay.height = h; }
+    octx.clearRect(0, 0, w, h);
+    if (!running) return;
+    var now = performance.now();
+    // watch zones
+    octx.save();
+    octx.direction = "rtl"; octx.textAlign = "right"; octx.textBaseline = "top";
+    octx.font = "600 12px 'IBM Plex Sans Arabic',Tahoma,sans-serif";
+    octx.fillStyle = zones.sky ? "rgba(" + PAL.sky + ",.10)" : "rgba(120,120,120,.10)";
+    octx.fillRect(0, 0, w, h * 0.34);
+    octx.fillStyle = zones.sky ? "rgba(" + PAL.skyTxt + ",.95)" : "rgba(200,200,200,.8)";
+    octx.fillText(zones.sky ? "سماء — تنبيه مفعّل" : "سماء — بلا صوت", w - 8, 6);
+    octx.fillStyle = zones.ground ? "rgba(" + PAL.rgb + ",.08)" : "rgba(120,120,120,.10)";
+    octx.fillRect(0, h * 0.66, w, h * 0.34);
+    octx.fillStyle = zones.ground ? "rgba(" + PAL.rgb2 + ",.95)" : "rgba(200,200,200,.8)";
+    octx.fillText(zones.ground ? "أرض — تنبيه مفعّل" : "أرض — بلا صوت", w - 8, h * 0.66 + 6);
+    octx.strokeStyle = "rgba(255,255,255,.22)"; octx.setLineDash([5, 5]); octx.lineWidth = 1;
+    [0.34, 0.66].forEach(function(f){
+      octx.beginPath(); octx.moveTo(0, h * f); octx.lineTo(w, h * f); octx.stroke();
+    });
+    octx.setLineDash([]);
+    var zr = drawingZone && zoneDrag ? zoneDrag : zones.rect;
+    if (zr){
+      octx.strokeStyle = stealth ? "#ff5c8a" : "#c084fc"; octx.lineWidth = 2.5; octx.setLineDash([8, 5]);
+      octx.fillStyle = zones.custom ? "rgba(192,132,252,.13)" : "rgba(150,150,150,.12)";
+      octx.fillRect(zr.x * w, zr.y * h, zr.w * w, zr.h * h);
+      octx.strokeRect(zr.x * w, zr.y * h, zr.w * w, zr.h * h);
+      octx.setLineDash([]);
+      octx.fillStyle = "#e9d5ff";
+      octx.fillText(zones.custom ? "منطقة مرسومة — تنبيه مفعّل" : "منطقة مرسومة — بلا صوت",
+        Math.min(w - 8, (zr.x + zr.w) * w), Math.max(2, zr.y * h - 16));
+    }
+    octx.restore();
+    // motion heatmap (real accumulated activity)
+    if (heatEnabled && heatMax > 0.05){
+      var cw = w / 64, ch = h / 48;
+      for (var hy = 0; hy < 48; hy++)
+        for (var hx = 0; hx < 64; hx++){
+          var hv = heatGrid[hy * 64 + hx] / heatMax;
+          if (hv < 0.04) continue;
+          octx.fillStyle = "hsla(" + Math.round(240 - 240 * Math.min(1, hv)) +
+            ",100%,55%," + (0.12 + 0.5 * Math.min(1, hv)).toFixed(3) + ")";
+          octx.fillRect(hx * cw, hy * ch, cw + 1, ch + 1);
+        }
+    }
+    // optical-flow vectors (real block matching; length exaggerated x3)
+    if (flowEnabled && flowVectors.length){
+      octx.save();
+      octx.strokeStyle = stealth ? "#ff7a59" : "#22d3ee";
+      octx.fillStyle = octx.strokeStyle;
+      octx.lineWidth = 2;
+      flowVectors.forEach(function(v){
+        var x0 = v.x * w, y0 = v.y * h;
+        var x1 = x0 + v.dx * w * 3, y1 = y0 + v.dy * h * 3;
+        octx.beginPath(); octx.moveTo(x0, y0); octx.lineTo(x1, y1); octx.stroke();
+        var ang = Math.atan2(y1 - y0, x1 - x0);
+        octx.beginPath();
+        octx.moveTo(x1, y1);
+        octx.lineTo(x1 - Math.cos(ang - 0.45) * 7, y1 - Math.sin(ang - 0.45) * 7);
+        octx.lineTo(x1 - Math.cos(ang + 0.45) * 7, y1 - Math.sin(ang + 0.45) * 7);
+        octx.closePath(); octx.fill();
+      });
+      octx.restore();
+    }
+    // perimeter line (+ live preview while drawing)
+    var pl = drawingLine && lineDrag ? lineDrag : perimeter;
+    if (pl){
+      octx.save();
+      octx.strokeStyle = "#ff3860"; octx.lineWidth = 3;
+      octx.shadowColor = "rgba(255,56,96,.8)"; octx.shadowBlur = 8;
+      octx.beginPath();
+      octx.moveTo(pl.a.x * w, pl.a.y * h); octx.lineTo(pl.b.x * w, pl.b.y * h);
+      octx.stroke();
+      octx.shadowBlur = 0;
+      [pl.a, pl.b].forEach(function(pt){
+        octx.beginPath(); octx.arc(pt.x * w, pt.y * h, 6, 0, Math.PI * 2);
+        octx.fillStyle = "#ff3860"; octx.fill();
+        octx.strokeStyle = "#fff"; octx.lineWidth = 2; octx.stroke();
+      });
+      var mx = (pl.a.x + pl.b.x) / 2 * w, my = (pl.a.y + pl.b.y) / 2 * h;
+      var dxl = pl.b.x - pl.a.x, dyl = pl.b.y - pl.a.y;
+      var ll = Math.hypot(dxl, dyl) || 1;
+      var nxp = -dyl / ll, nyp = dxl / ll;
+      octx.font = "700 13px 'IBM Plex Sans Arabic',Tahoma,sans-serif";
+      octx.direction = "rtl"; octx.textAlign = "center"; octx.textBaseline = "middle";
+      octx.fillStyle = "#ffd7e0";
+      octx.fillText("خط المحيط", mx, my - 14);
+      octx.fillText("(أ)", mx + nxp * 22, my + nyp * 22);
+      octx.fillText("(ب)", mx - nxp * 22, my - nyp * 22);
+      octx.restore();
+    }
+    targets.forEach(function(t){
+      if (!t.box) return;
+      var age = now - t.lastSeen;
+      // In sweep mode a body out of view has stale frame coords: only draw
+      // recently-seen boxes. In live mode a stopped body's watch box stays
+      // at its place (fading) until it moves again or expires.
+      if (mode === "sweep" ? age > 2600 : age > 12000) return;
+      var moving = t.state === "moving";
+      var alpha = age < 2600 ? 1 : Math.max(0.4, 1 - (age - 2600) / 9000);
+      var b = t.box;
+      var x = b.x * w, y = b.y * h, bw = b.w * w, bh = b.h * h;
+      octx.save();
+      octx.globalAlpha = alpha;
+      octx.lineWidth = moving ? 3 : 2;
+      octx.strokeStyle = moving ? PAL.hex : "#ffb52e";
+      octx.fillStyle = moving ? "rgba(" + PAL.rgb + ",.13)" : "rgba(255,181,46,.05)";
+      octx.setLineDash(moving ? [] : [7, 5]);
+      octx.fillRect(x, y, bw, bh);
+      octx.strokeRect(x, y, bw, bh);
+      octx.setLineDash([]);
+      var L = Math.min(16, bw / 3, bh / 3);
+      octx.lineWidth = 3;
+      octx.beginPath();
+      [[x,y,1,1],[x+bw,y,-1,1],[x,y+bh,1,-1],[x+bw,y+bh,-1,-1]].forEach(function(cn){
+        octx.moveTo(cn[0] + cn[2] * L, cn[1]); octx.lineTo(cn[0], cn[1]); octx.lineTo(cn[0], cn[1] + cn[3] * L);
+      });
+      octx.stroke();
+      octx.direction = "rtl";
+      octx.font = "700 13px 'IBM Plex Sans Arabic',Tahoma,sans-serif";
+      var txt = label(t.id) +
+        (t.label ? " " + (CLASS_AR[t.label] || t.label) + " " + Math.round(t.labelScore * 100) + "%" : "") +
+        (moving ? " — يتحرك" : " — ثابت، مراقبة");
+      if (loiterEnabled && mode === "live"){
+        var ld = loiterTracker.duration(t.id, now);
+        if (ld >= 2) txt += " — بقاء " + Math.round(ld) + "/" + loiterSecs + "ث";
+      }
+      var tw = octx.measureText(txt).width + 12;
+      var ly = Math.max(0, y - 22);
+      octx.fillStyle = "rgba(0,0,0,.65)";
+      octx.fillRect(x, ly, tw, 20);
+      if (t.id === selectedId){
+        octx.strokeStyle = "#ffffff"; octx.lineWidth = 1.5;
+        octx.strokeRect(x - 4, y - 4, bw + 8, bh + 8);
+      }
+      octx.fillStyle = moving ? PAL.bright : "#ffd27a";
+      octx.textAlign = "left"; octx.textBaseline = "middle";
+      octx.fillText(txt, x + 6, ly + 10);
+      octx.restore();
+    });
+  }
+
+  /* ---- radar scope drawing ---- */
+  function sizeRadar(){
+    var box = radar.getBoundingClientRect();
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var px = Math.max(280, Math.round(box.width * dpr));
+    if (radar.width !== px){ radar.width = px; radar.height = px; }
+  }
+  window.addEventListener("resize", sizeRadar);
+  function polar(cx, cy, R, bearingDeg, range){
+    var a = bearingDeg * Math.PI / 180;
+    return [cx + Math.sin(a) * range * R, cy - Math.cos(a) * range * R];
+  }
+  function centerBearing(){
+    if (mode === "sweep") return heading === null ? 0 : heading;
+    return 0;
+  }
+  function drawRadar(now){
+    sizeRadar();
+    var S = radar.width, cx = S / 2, cy = S / 2, R = S / 2 - S * 0.055;
+    var center = centerBearing();
+    rctx.clearRect(0, 0, S, S);
+    var bg = rctx.createRadialGradient(cx, cy, 0, cx, cy, R);
+    bg.addColorStop(0, PAL.bg1); bg.addColorStop(0.65, PAL.bg2); bg.addColorStop(1, PAL.bg3);
+    rctx.beginPath(); rctx.arc(cx, cy, R, 0, Math.PI * 2);
+    rctx.fillStyle = bg; rctx.fill();
+    rctx.save();
+    rctx.beginPath(); rctx.arc(cx, cy, R, 0, Math.PI * 2); rctx.clip();
+
+    // camera FOV sector (rotates with the phone in sweep mode)
+    var p1 = polar(cx, cy, R, center - FOV, 1), p2 = polar(cx, cy, R, center + FOV, 1);
+    rctx.beginPath();
+    rctx.moveTo(cx, cy); rctx.lineTo(p1[0], p1[1]);
+    rctx.arc(cx, cy, R, (-90 + center - FOV) * Math.PI / 180, (-90 + center + FOV) * Math.PI / 180);
+    rctx.lineTo(cx, cy);
+    rctx.fillStyle = "rgba(" + PAL.rgb + ",.08)"; rctx.fill();
+    rctx.strokeStyle = "rgba(" + PAL.rgb + ",.5)"; rctx.lineWidth = Math.max(1, S * 0.002);
+    rctx.beginPath(); rctx.moveTo(cx, cy); rctx.lineTo(p1[0], p1[1]);
+    rctx.moveTo(cx, cy); rctx.lineTo(p2[0], p2[1]); rctx.stroke();
+
+    // rings + spokes
+    for (var i = 1; i <= 4; i++){
+      rctx.beginPath(); rctx.arc(cx, cy, R * i / 4, 0, Math.PI * 2);
+      rctx.strokeStyle = i === 4 ? "rgba(" + PAL.rgb + ",.45)" : "rgba(" + PAL.rgb + ",.26)";
+      rctx.lineWidth = Math.max(1, S * 0.0018); rctx.stroke();
+    }
+    for (var d = 0; d < 360; d += 15){
+      var inner = d % 45 === 0 ? 0 : R * 0.94;
+      var e1 = polar(cx, cy, R, d, 1), e0 = polar(cx, cy, 1, d, inner);
+      rctx.beginPath(); rctx.moveTo(e0[0], e0[1]); rctx.lineTo(e1[0], e1[1]);
+      rctx.strokeStyle = d % 90 === 0 ? "rgba(" + PAL.rgb + ",.42)" :
+        (d % 45 === 0 ? "rgba(" + PAL.rgb + ",.2)" : "rgba(" + PAL.rgb + ",.35)");
+      rctx.lineWidth = Math.max(1, S * 0.0018); rctx.stroke();
+    }
+
+    // labels: real compass in sweep mode, relative in live mode
+    rctx.textAlign = "center"; rctx.textBaseline = "middle";
+    if (mode === "sweep"){
+      rctx.direction = "rtl";
+      rctx.font = "700 " + Math.max(12, S * 0.03) + "px 'IBM Plex Sans Arabic',Tahoma,sans-serif";
+      [[0,"شمال"],[90,"شرق"],[180,"جنوب"],[270,"غرب"]].forEach(function(L){
+        var pt = polar(cx, cy, R * 0.885, L[0], 1);
+        rctx.fillStyle = L[0] === 0 ? "rgba(255,181,46,.95)" : "rgba(" + PAL.rgb2 + ",.8)";
+        rctx.fillText(L[1], pt[0], pt[1]);
+      });
+      rctx.direction = "ltr";
+      rctx.font = "600 " + Math.max(10, S * 0.022) + "px 'IBM Plex Mono',monospace";
+      rctx.fillStyle = "rgba(" + PAL.rgb2 + ",.55)";
+      [45,135,225,315].forEach(function(deg){
+        var pt = polar(cx, cy, R * 0.885, deg, 1);
+        rctx.fillText(deg + "°", pt[0], pt[1]);
+      });
+    } else {
+      rctx.direction = "ltr";
+      rctx.font = "600 " + Math.max(11, S * 0.026) + "px 'IBM Plex Mono',monospace";
+      rctx.fillStyle = "rgba(" + PAL.rgb2 + ",.75)";
+      [[0,"0°"],[60,"60°"],[-60,"-60°"],[90,"90°"],[-90,"-90°"],[180,"180°"]].forEach(function(L){
+        var pt = polar(cx, cy, R * 0.9, L[0], 1);
+        rctx.fillText(L[1], pt[0], pt[1]);
+      });
+      rctx.direction = "rtl";
+      rctx.fillStyle = "rgba(" + PAL.rgb2 + ",.55)";
+      rctx.font = "500 " + Math.max(10, S * 0.022) + "px 'IBM Plex Sans Arabic',Tahoma,sans-serif";
+      var far = polar(cx, cy, R * 0.78, 0, 1), near = polar(cx, cy, R * 0.3, 0, 1);
+      rctx.fillText("بعيد", far[0], far[1] - S * 0.02);
+      rctx.fillText("قريب", near[0], near[1] - S * 0.02);
+    }
+
+    // sweep: rotating line in live mode; phone-direction beam in sweep mode
+    if (mode === "sweep" && running){
+      for (var s = -18; s <= 18; s += 2){
+        var sp = polar(cx, cy, R, center + s, 1);
+        rctx.beginPath(); rctx.moveTo(cx, cy); rctx.lineTo(sp[0], sp[1]);
+        rctx.strokeStyle = "rgba(255,181,46," + (0.16 * (1 - Math.abs(s) / 20)).toFixed(3) + ")";
+        rctx.lineWidth = Math.max(2, S * 0.006); rctx.stroke();
+      }
+      var headS = polar(cx, cy, R, center, 1);
+      rctx.beginPath(); rctx.moveTo(cx, cy); rctx.lineTo(headS[0], headS[1]);
+      rctx.strokeStyle = "rgba(255,181,46,.98)"; rctx.lineWidth = Math.max(2.5, S * 0.005); rctx.stroke();
+      rctx.beginPath(); rctx.arc(headS[0], headS[1], S * 0.014, 0, Math.PI * 2);
+      rctx.fillStyle = "#ffb52e"; rctx.fill();
+    } else {
+      for (var s2 = 0; s2 < 46; s2++){
+        var a0 = sweepAngle - s2 * 1.6;
+        var sp2 = polar(cx, cy, R, a0, 1);
+        rctx.beginPath(); rctx.moveTo(cx, cy); rctx.lineTo(sp2[0], sp2[1]);
+        rctx.strokeStyle = "rgba(" + PAL.rgb + "," + (0.2 * (1 - s2 / 46)).toFixed(3) + ")";
+        rctx.lineWidth = Math.max(1.5, S * 0.004); rctx.stroke();
+      }
+      var head = polar(cx, cy, R, sweepAngle, 1);
+      rctx.beginPath(); rctx.moveTo(cx, cy); rctx.lineTo(head[0], head[1]);
+      rctx.strokeStyle = "rgba(" + PAL.rgb2 + ",.95)"; rctx.lineWidth = Math.max(2, S * 0.0045); rctx.stroke();
+    }
+
+    // targets
+    targets.forEach(function(t){
+      var staleMs = now - t.lastSeen;
+      var watch = t.state !== "moving";
+      var col = (watch || staleMs > 2500) ? "255,181,46" : PAL.rgb;
+      var alpha = Math.max(0.14, t.intensity);
+      if (t.history.length > 1){
+        rctx.beginPath();
+        t.history.forEach(function(hp, hi){
+          var hpPt = polar(cx, cy, R, hp.bearing, hp.range);
+          if (hi === 0) rctx.moveTo(hpPt[0], hpPt[1]); else rctx.lineTo(hpPt[0], hpPt[1]);
+        });
+        rctx.strokeStyle = "rgba(" + col + "," + (0.45 * alpha) + ")";
+        rctx.lineWidth = Math.max(1.5, S * 0.003); rctx.stroke();
+      }
+      var pt = polar(cx, cy, R, t.bearing, t.range);
+      var rad = S * 0.009 + Math.min(S * 0.02, Math.sqrt(t.sizeCells) * S * 0.0016);
+      var glow = rctx.createRadialGradient(pt[0], pt[1], 0, pt[0], pt[1], rad * 3.2);
+      glow.addColorStop(0, "rgba(" + col + "," + ((watch ? 0.18 : 0.85) * alpha) + ")");
+      glow.addColorStop(1, "rgba(" + col + ",0)");
+      rctx.beginPath(); rctx.arc(pt[0], pt[1], rad * 3.2, 0, Math.PI * 2);
+      rctx.fillStyle = glow; rctx.fill();
+      rctx.beginPath(); rctx.arc(pt[0], pt[1], rad * 0.55, 0, Math.PI * 2);
+      rctx.fillStyle = "rgba(" + col + "," + ((watch ? 0.3 : 1) * alpha) + ")"; rctx.fill();
+      rctx.beginPath(); rctx.arc(pt[0], pt[1], rad * 1.05, 0, Math.PI * 2);
+      rctx.strokeStyle = "rgba(" + col + "," + (0.75 * alpha) + ")";
+      rctx.lineWidth = Math.max(1.5, S * 0.0028); rctx.stroke();
+
+      var vmag = Math.hypot(t.vx, t.vy);
+      if (vmag > 0.03 && staleMs < 2500){
+        var vlen = Math.min(R * 0.22, vmag * R * 0.55);
+        var vx2 = pt[0] + (t.vx / vmag) * vlen, vy2 = pt[1] + (t.vy / vmag) * vlen;
+        rctx.beginPath(); rctx.moveTo(pt[0], pt[1]); rctx.lineTo(vx2, vy2);
+        rctx.strokeStyle = "rgba(" + col + "," + (0.9 * alpha) + ")";
+        rctx.lineWidth = Math.max(2, S * 0.0035); rctx.stroke();
+        var va = Math.atan2(vy2 - pt[1], vx2 - pt[0]);
+        rctx.beginPath();
+        rctx.moveTo(vx2, vy2);
+        rctx.lineTo(vx2 - Math.cos(va - 0.45) * S * 0.02, vy2 - Math.sin(va - 0.45) * S * 0.02);
+        rctx.lineTo(vx2 - Math.cos(va + 0.45) * S * 0.02, vy2 - Math.sin(va + 0.45) * S * 0.02);
+        rctx.closePath();
+        rctx.fillStyle = "rgba(" + col + "," + (0.9 * alpha) + ")"; rctx.fill();
+      }
+      if (t.ping && now - t.ping < 800){
+        var pa = (now - t.ping) / 800;
+        rctx.beginPath(); rctx.arc(pt[0], pt[1], rad + pa * S * 0.045, 0, Math.PI * 2);
+        rctx.strokeStyle = "rgba(" + col + "," + (0.55 * (1 - pa)) + ")";
+        rctx.lineWidth = 2; rctx.stroke();
+      }
+      if (t.id === selectedId){
+        var lr = rad + S * 0.028, L2 = S * 0.02;
+        rctx.strokeStyle = "rgba(255,181,46,.95)";
+        rctx.lineWidth = Math.max(2, S * 0.004);
+        [[-1,-1],[1,-1],[-1,1],[1,1]].forEach(function(cn){
+          rctx.beginPath();
+          rctx.moveTo(pt[0] + cn[0] * lr - cn[0] * L2, pt[1] + cn[1] * lr);
+          rctx.lineTo(pt[0] + cn[0] * lr, pt[1] + cn[1] * lr);
+          rctx.lineTo(pt[0] + cn[0] * lr, pt[1] + cn[1] * lr - cn[1] * L2);
+          rctx.stroke();
+        });
+      }
+      var age = (now - t.born) / 1000;
+      if (age < 1.2){
+        rctx.beginPath(); rctx.arc(pt[0], pt[1], rad + age * S * 0.05, 0, Math.PI * 2);
+        rctx.strokeStyle = "rgba(" + col + "," + (0.7 * (1 - age / 1.2)) + ")";
+        rctx.lineWidth = 2; rctx.stroke();
+      }
+      rctx.direction = "ltr";
+      rctx.fillStyle = "rgba(" + PAL.rgb3 + "," + alpha + ")";
+      rctx.font = "600 " + Math.max(11, S * 0.024) + "px 'IBM Plex Mono',monospace";
+      rctx.fillText(label(t.id), pt[0], pt[1] - rad - S * 0.022);
+      rctx.direction = "rtl";
+      rctx.font = "600 " + Math.max(11, S * 0.024) + "px 'IBM Plex Sans Arabic',Tahoma,sans-serif";
+      if (t.label){
+        rctx.fillStyle = "rgba(" + PAL.rgb2 + "," + alpha + ")";
+        rctx.fillText((CLASS_AR[t.label] || t.label) + " " + Math.round(t.labelScore * 100) + "%",
+          pt[0], pt[1] + rad + S * 0.03);
+      }
+      if (watch){
+        rctx.fillStyle = "rgba(255,210,122," + alpha + ")";
+        rctx.fillText("ثابت — مراقبة", pt[0],
+          pt[1] + rad + S * (t.label ? 0.062 : 0.03));
+      }
+    });
+
+    rctx.beginPath(); rctx.arc(cx, cy, Math.max(3, S * 0.008), 0, Math.PI * 2);
+    rctx.fillStyle = PAL.bright; rctx.fill();
+    rctx.restore();
+
+    rctx.beginPath(); rctx.arc(cx, cy, R, 0, Math.PI * 2);
+    rctx.strokeStyle = alarmActive ? "rgba(255,70,70,.95)" : "rgba(" + PAL.rgb + ",.6)";
+    rctx.lineWidth = Math.max(2, S * 0.004); rctx.stroke();
+    // north marker tick on bezel
+    var nPt = polar(cx, cy, R + S * 0.02, 0, 1);
+    rctx.beginPath();
+    rctx.moveTo(nPt[0], nPt[1] - S * 0.012);
+    rctx.lineTo(nPt[0] - S * 0.01, nPt[1] + S * 0.01);
+    rctx.lineTo(nPt[0] + S * 0.01, nPt[1] + S * 0.01);
+    rctx.closePath();
+    rctx.fillStyle = mode === "sweep" ? "#ffb52e" : "rgba(" + PAL.rgb + ",.7)";
+    rctx.fill();
+  }
+
+  /* ---- target detail panel (real snapshot / bearing / trail) ---- */
+  function selectTarget(id, scroll){
+    selectedId = id;
+    lastList = 0;
+    if (id !== null){
+      var t = null;
+      targets.forEach(function(x){ if (x.id === id) t = x; });
+      if (t && t.box && running){
+        if (!targetMeta[t.id]) targetMeta[t.id] = { first: Date.now(), last: Date.now() };
+        if (!targetMeta[t.id].snapshot){
+          var snap = captureCrop(t.box, t);
+          if (snap){
+            targetMeta[t.id].snapshot = snap;
+            targetMeta[t.id].caption = "هدف " + label(t.id) +
+              (t.label ? " — " + labelWord(t) : " — جسم لم يُصنَّف") + "، " + nowTime();
+          }
+        }
+      }
+      updateFollowUI();
+      if (scroll && window.innerWidth <= 1099){
+        setCapturesOpen(false);
+        setTimeout(function(){
+          $("detailPanel").scrollIntoView({ behavior: "smooth", block: "start" });
+        }, 60);
+      }
+    }
+  }
+  function renderDetail(sel, now){
+    var panel = $("detailPanel");
+    if (!sel){ panel.hidden = true; detailSrc = null; return; }
+    panel.hidden = false;
+    var meta = targetMeta[sel.id] || { first: Date.now(), last: Date.now() };
+    var src = (sel.captureImg && sel.captureImg.src) || meta.snapshot || null;
+    detailSrc = src;
+    detailCaption = meta.caption || ("هدف " + label(sel.id) + " — " + nowTime());
+    var img = $("detailImg");
+    if (src){ img.src = src; img.style.display = ""; }
+    else img.style.display = "none";
+    $("detailTitle").textContent = "هدف " + label(sel.id) + " — " +
+      (sel.label ? labelWord(sel) : "جسم لم يُصنَّف");
+    var st = $("detailState");
+    st.className = "d-state " + (sel.state === "moving" ? "moving" : "watch");
+    st.textContent = sel.state === "moving"
+      ? "يتحرك — التُقط ونبّه" + (zoneOf(sel).alert ? "" : " (بلا صوت: تنبيه منطقته مغلق)")
+      : "ثابت — مربع مراقبة، بلا صوت ولا التقاط حتى يتحرك";
+    $("detailNote").textContent = src
+      ? "الصورة مقصوصة من إطار كاميرتك الحقيقي."
+      : "لا صورة بعد — شغّل الكاميرا واضغط الجسم لالتقاط صورته الحقيقية.";
+    var speedPct = Math.round(Math.hypot(sel.vx, sel.vy) * 100);
+    var cells = [
+      ["الاتجاه", (mode === "sweep"
+        ? Math.round(sel.bearing) + "° (" + cardinal(sel.bearing) + ") — حقيقي بالبوصلة"
+        : Math.round(sel.relBearing) + "° — " + dirWord(sel.relBearing))],
+      ["المنطقة", zoneWord(sel.ny) + " • " + zoneOf(sel).name],
+      ["المدى النسبي (تقدير)", rangeWord(sel.range) + " — " + Math.round(sel.range * 100) + "%"],
+      ["الحركة والسرعة (تقدير)", moveWord(sel) + (approachWord(sel) ? "، " + approachWord(sel) : "")],
+      ["الحجم والشدة", sizeWord(sel.sizeCells) + " — شدة " + intensityWord(sel.meanRatio)],
+      ["أول ظهور", wallTime(meta.first)],
+      ["آخر ظهور", wallTime(meta.last) +
+        (now - sel.lastSeen > 2500 ? " (قبل " + Math.round((now - sel.lastSeen) / 1000) + " ث)" : " (الآن)")],
+      ["نقاط المسار", String(sel.history.length)]
+    ];
+    if (loiterEnabled && mode === "live" && loiterTracker.duration(sel.id, now) >= 1)
+      cells.push(["زمن البقاء في المنطقة",
+        Math.round(loiterTracker.duration(sel.id, now)) + " / " + loiterSecs + " ثانية"]);
+    if (followId === sel.id)
+      cells.push(["التتبّع الرقمي", "مقفل — تكبير " + Math.round(followZoom * 100) + "% يتبع مربعه الحقيقي"]);
+    $("detailGrid").innerHTML = cells.map(function(c){
+      return "<div class='cell'><span>" + c[0] + "</span><b>" + c[1] + "</b></div>";
+    }).join("");
+    // trail mini-scope
+    var tc = $("detailTrail"), tx = tc.getContext("2d");
+    var S = tc.width, cx = S / 2, cy = S / 2, R = S / 2 - 8;
+    tx.clearRect(0, 0, S, S);
+    var bg = tx.createRadialGradient(cx, cy, 0, cx, cy, R);
+    bg.addColorStop(0, PAL.bg1); bg.addColorStop(1, PAL.bg3);
+    tx.beginPath(); tx.arc(cx, cy, R, 0, Math.PI * 2); tx.fillStyle = bg; tx.fill();
+    for (var ri = 1; ri <= 4; ri++){
+      tx.beginPath(); tx.arc(cx, cy, R * ri / 4, 0, Math.PI * 2);
+      tx.strokeStyle = "rgba(" + PAL.rgb + ",.3)"; tx.lineWidth = 1.5; tx.stroke();
+    }
+    tx.strokeStyle = "rgba(" + PAL.rgb + ",.35)";
+    tx.beginPath(); tx.moveTo(cx, cy - R); tx.lineTo(cx, cy + R);
+    tx.moveTo(cx - R, cy); tx.lineTo(cx + R, cy); tx.stroke();
+    var col = sel.state === "moving" ? PAL.hex : "#ffb52e";
+    if (sel.history.length > 1){
+      tx.beginPath();
+      sel.history.forEach(function(hp, hi){
+        var pt = polar(cx, cy, R, hp.bearing, hp.range);
+        if (hi === 0) tx.moveTo(pt[0], pt[1]); else tx.lineTo(pt[0], pt[1]);
+      });
+      tx.strokeStyle = col; tx.lineWidth = 3; tx.stroke();
+      sel.history.forEach(function(hp){
+        var pt = polar(cx, cy, R, hp.bearing, hp.range);
+        tx.beginPath(); tx.arc(pt[0], pt[1], 3.5, 0, Math.PI * 2);
+        tx.fillStyle = col; tx.fill();
+      });
+    }
+    var cur = polar(cx, cy, R, sel.bearing, sel.range);
+    tx.beginPath(); tx.arc(cur[0], cur[1], 8, 0, Math.PI * 2);
+    tx.fillStyle = col; tx.fill();
+    tx.beginPath(); tx.arc(cur[0], cur[1], 13, 0, Math.PI * 2);
+    tx.strokeStyle = "#ffffff"; tx.lineWidth = 2; tx.stroke();
+    tx.beginPath(); tx.arc(cx, cy, 4, 0, Math.PI * 2);
+    tx.fillStyle = PAL.bright; tx.fill();
+  }
+  function fmtDuration(ms){
+    var sec = Math.max(0, Math.floor(ms / 1000));
+    function p(n){ return (n < 10 ? "0" : "") + n; }
+    var h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), ss = sec % 60;
+    return (h ? p(h) + ":" : "") + p(m) + ":" + p(ss);
+  }
+  function finishCalibration(){
+    calibActive = false;
+    var arr = calibSamples.slice().sort(function(a, b){ return a - b; });
+    var m = arr.length ? arr[arr.length >> 1] : 0;
+    calibSamples = [];
+    var targetThresh = Math.max(17, Math.min(27, 16 + m * 2.2));
+    var sens = Math.round(Math.max(15, Math.min(65, (30 - targetThresh) / 0.2)));
+    var slider = $("sens");
+    slider.value = sens;
+    slider.dispatchEvent(new Event("input"));
+    $("calibMsg").textContent = "اكتملت المعايرة: أرضية ضجيج كاميرتك المقاسة في هذا المشهد " +
+      m.toFixed(1) + " (وسيط فرق الإطارات)، فطُبِّقت حساسية " + sens +
+      " المناسبة لها. إن كان الهاتف يهتز أثناء القياس فأعدها وهو ثابت.";
+    showMsg("معايرة تلقائية: ضجيج المشهد المقاس " + m.toFixed(1) +
+      " — الحساسية الآن " + sens + ".", "info");
+  }
+
+  /* ---- target list + sensor panel refresh ---- */
+  var lastList = 0;
+  function refreshList(now){
+    if (now - lastList < 280) return;
+    lastList = now;
+    $("statTargets").textContent = targets.length;
+    $("statFps").textContent = running ? fps : "—";
+    if (mode === "sweep" && running){
+      $("statHeading").textContent = heading === null ? "—" : Math.round(heading) + "°";
+      $("statHeadingLabel").textContent = "اتجاه الهاتف" + (heading === null ? "" : " — " + cardinal(heading));
+      $("radarTag").textContent = "بوصلة حقيقية — شمال في الأعلى";
+    } else {
+      $("statHeading").textContent = Math.round(norm360(sweepAngle)) + "°";
+      $("statHeadingLabel").textContent = "زاوية المسح";
+      $("radarTag").textContent = "مجال الكاميرا ±60°";
+    }
+    $("statCaptured").textContent = Object.keys(capturedIds).length;
+    $("statAlerts").textContent = alertTotal;
+    $("statWatch").textContent = Object.keys(watchIds).length;
+    $("statDuration").textContent = sessionActive
+      ? fmtDuration(Date.now() - sessionStartWall) : "00:00";
+    if (captureWallTimes.length) renderTimeline();
+    var pct = Math.round(Math.min(1, motionLevel) * 100);
+    $("motionPct").textContent = pct + "%";
+    $("motionBar").style.width = pct + "%";
+
+    // sensor panel
+    phoneMotion *= 0.92;
+    var pm = Math.round(Math.min(1, phoneMotion) * 100);
+    $("phoneMotionPct").textContent = pm + "%";
+    $("phoneMotionBar").style.width = pm + "%";
+    if (heading !== null && (mode === "sweep" || running)){
+      $("headingBig").textContent = Math.round(heading) + "°";
+      var srcTxt = headingSource === "compass"
+        ? "<b>" + cardinal(heading) + "</b> — من بوصلة هاتفك الحقيقية. دوّر الهاتف ببطء وسيتحرك قطاع الرؤية على الرادار معك."
+        : headingSource === "calibrated"
+        ? "<b>" + cardinal(heading) + "</b> — اتجاه نسبي بعد التصفير عند وضعك الذي اخترته."
+        : "<b>" + cardinal(heading) + "</b> — بوصلة مطلقة غير متاحة على هذا الجهاز، فالاتجاه نسبي من وضع البدء (٠° عند بدء المسح).";
+      $("headingSrc").innerHTML = srcTxt;
+      $("camHeading").textContent = Math.round(heading) + "° " + cardinal(heading);
+    } else if (mode === "sweep" && running && now - startedAt > 3000){
+      $("headingBig").textContent = "—°";
+      $("headingSrc").innerHTML = "<b>مستشعر الاتجاه لم يصل بعد.</b> إذا رفضت إذن مستشعرات الحركة فاسمح به من إعدادات المتصفح، أو جرّب على هاتف. الرادار يعمل حالياً باتجاه نسبي ثابت، وكشف الحركة والصوت يعملان كالمعتاد.";
+      if (!sensorWarned){
+        sensorWarned = true;
+        showMsg("لم تصل قراءات بوصلة الهاتف بعد — تأكد أنك سمحت بمستشعرات الحركة والاتجاه. كشف الحركة الحقيقي والصوت العالي يعملان، لكن اتجاهات الأجسام على الرادار نسبية حتى تصل قراءات البوصلة.", "info");
+      }
+    }
+    $("btnCalibrate").disabled = !(running && mode === "sweep" && heading !== null);
+    $("tiltHint").textContent = "ميلان الهاتف: " +
+      (tiltBeta === null ? "—" : Math.round(tiltBeta) + "°") +
+      (mode === "sweep" ? " — امسك الهاتف عمودياً ودوّره حول نفسك ببطء لمسح كامل." : "");
+
+    var list = $("targetList");
+    list.innerHTML = "";
+    if (!targets.length)
+      list.innerHTML = "<div class='targets-empty'>لا أجسام الآن — الثابت يظهر هنا بمربع مراقبة بلا صوت، وأول جسم يتحرك يُلتقط وتظهر صورته.</div>";
+    targets.slice().sort(function(a,b){ return a.id - b.id; }).forEach(function(t){
+      var row = document.createElement("button");
+      row.type = "button";
+      var stale = now - t.lastSeen > 2500;
+      row.className = "trow" + (t.id === selectedId ? " selected" : "");
+      row.setAttribute("aria-pressed", t.id === selectedId ? "true" : "false");
+      row.title = "اضغط لقفل التتبّع على هذا الجسم";
+      row.innerHTML =
+        "<span class='t-main'><span class='id mono'>" + label(t.id) + "</span>" +
+        (t.label ? "<span class='cls'>" + labelWord(t) + "</span>"
+                 : "<span class='uncls'>جسم — لم يُصنَّف</span>") +
+        (t.state === "moving"
+          ? "<span class='state-moving'>يتحرك — التُقط ونبّه</span>"
+          : "<span class='state-watch'>ثابت — مربع مراقبة</span>") +
+        "<span class='bearing mono'>" + Math.round(mode === "sweep" ? t.bearing : t.relBearing) + "°</span></span>" +
+        "<span class='t-meta'>" + zoneWord(t.ny) + " • " + rangeWord(t.range) +
+        " <b class='mono'>" + Math.round(t.range * 100) + "%</b> • " +
+        (t.state !== "moving"
+          ? (stale ? "<span class='stale'>ثابت — آخر ظهور قبل " +
+              Math.round((now - t.lastSeen) / 1000) + " ث، بلا صوت ولا التقاط حتى يتحرك</span>"
+                   : "ثابت تحت المراقبة — بلا صوت ولا التقاط حتى يبدأ الحركة")
+          : (stale ? "<span class='stale'>خارج المشهد — آخر رصد قبل " +
+              Math.round((now - t.lastSeen) / 1000) + " ث</span>"
+                   : moveWord(t))) + "</span>";
+      row.addEventListener("click", function(){
+        selectTarget(selectedId === t.id ? null : t.id, true);
+      });
+      list.appendChild(row);
+    });
+    var lock = $("lockInfo");
+    var sel = null;
+    targets.forEach(function(t){ if (t.id === selectedId) sel = t; });
+    renderDetail(sel, now);
+    if (!sel){ selectedId = null; lock.hidden = true; }
+    else {
+      var ageS = Math.max(0, Math.round((now - sel.born) / 1000));
+      lock.hidden = false;
+      lock.innerHTML = "<b>قفل تتبّع:</b> هدف <span class='mono'>" + label(sel.id) + "</span>" +
+        (sel.label ? " — " + labelWord(sel) : " — جسم لم يُصنَّف") +
+        (sel.state === "moving" ? " — <b>يتحرك</b> (التُقط ونبّه)" : " — <b>ثابت</b> تحت مربع المراقبة، بلا صوت ولا التقاط حتى يتحرك") +
+        (mode === "sweep"
+          ? "<br>الاتجاه الحقيقي <b class='mono'>" + Math.round(sel.bearing) + "°</b> (" + cardinal(sel.bearing) + ")"
+          : "<br>الاتجاه <b class='mono'>" + Math.round(sel.relBearing) + "°</b>") +
+        "، المدى النسبي التقديري <b class='mono'>" + Math.round(sel.range * 100) + "%</b> (" +
+        rangeWord(sel.range) + ")، " + zoneWord(sel.ny) +
+        "<br>الحركة: " + moveWord(sel) + (approachWord(sel) ? "، " + approachWord(sel) : "") +
+        "<br>متتبَّع منذ " + ageS + " ثانية، ونقاط مساره على الرادار هي مواضعه الحقيقية المتعاقبة.";
+    }
+  }
+
+  /* ---- main loop ---- */
+  var lastT = performance.now();
+  function loop(now){
+    var dt = Math.min(0.1, (now - lastT) / 1000); lastT = now;
+    if (!(mode === "sweep" && running)){
+      var prevSweep = sweepAngle;
+      sweepAngle = norm360(sweepAngle + sweepSpeed * dt);
+      targets.forEach(function(t){
+        var b = norm360(t.bearing);
+        var crossed = prevSweep <= sweepAngle
+          ? (b > prevSweep && b <= sweepAngle)
+          : (b > prevSweep || b <= sweepAngle);
+        if (crossed && now - t.lastSeen < 1500) t.ping = now;
+      });
+    } else {
+      // ping a body when the phone's beam sweeps across its real bearing
+      targets.forEach(function(t){
+        if (heading !== null && Math.abs(angDiff(t.bearing, heading)) < 4 &&
+            now - t.lastSeen < 45000 && (!t.ping || now - t.ping > 2500)) t.ping = now;
+      });
+    }
+    runAi(now);
+    if (running && now - lastProc > 80){
+      lastProc = now;
+      processFrame();
+      fpsCount++;
+      if (now - fpsTime >= 1000){ fps = fpsCount; fpsCount = 0; fpsTime = now; }
+    }
+    if (!running) motionLevel *= 0.92;
+
+    targets = detector.targets;
+    targets.forEach(function(t){
+      var stale = now - t.lastSeen;
+      if (stale > 300){ var decay = Math.pow(0.5, dt * 2.5); t.vx *= decay; t.vy *= decay; }
+      if (mode === "sweep"){
+        t.intensity = stale < 2500 ? 1 : Math.max(0.16, 1 - (stale - 2500) / 40000);
+      } else if (t.state === "moving") {
+        t.intensity = stale < 400 ? 1 : Math.max(0.12, 1 - (stale - 400) / 2600);
+      } else {
+        t.intensity = stale < 2600 ? 0.9 : Math.max(0.3, 0.9 - (stale - 2600) / 14000);
+      }
+    });
+
+    serviceAlarm(now);
+    updateFollow(now);
+    drawRadar(now);
+    refreshList(now);
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+
+  /* ---- start / stop ---- */
+  function stopStream(){
+    if (stream){ stream.getTracks().forEach(function(tr){ tr.stop(); }); stream = null; }
+    video.srcObject = null;
+  }
+  function setRunningUI(){
+    $("btnStop").disabled = !running;
+    $("btnSnap").disabled = !running;
+    $("btnCalibrate").disabled = !(running && mode === "sweep" && heading !== null);
+    $("btnStartSweep").disabled = running && mode === "sweep";
+    $("btnStartLive").disabled = running && mode === "live";
+    $("cardSweep").classList.toggle("active", running && mode === "sweep");
+    $("cardLive").classList.toggle("active", running && mode === "live");
+    camBox.classList.toggle("live", running);
+    camBox.classList.toggle("sweep", running && mode === "sweep");
+    $("camTag").textContent = running
+      ? (facing === "user" ? "أمامية — مباشر" : "خلفية — مباشر") +
+        (mode === "sweep" ? " — وضع الرادار" : " — كاميرا حية")
+      : "متوقفة";
+    video.classList.toggle("mirror", facing === "user");
+    updateTorchUI();
+  }
+  function updateTorchUI(){
+    var btn = $("btnTorch"), msg = $("torchMsg");
+    if (!running || !stream){
+      btn.disabled = true; btn.textContent = "🔦 الفلاش";
+      msg.textContent = "الفلاش يعمل فقط إذا دعمته كاميرا جهازك ومتصفحك — سيُعلن هنا بصراحة إن لم يدعمه.";
+      return;
+    }
+    var track = stream.getVideoTracks && stream.getVideoTracks()[0];
+    var caps = null;
+    try{ caps = track && track.getCapabilities ? track.getCapabilities() : null; }catch(e){}
+    torchSupported = !!(caps && "torch" in caps);
+    if (torchSupported){
+      btn.disabled = false;
+      btn.textContent = torchOn ? "🔦 إطفاء الفلاش" : "🔦 تشغيل الفلاش";
+      btn.setAttribute("aria-pressed", torchOn ? "true" : "false");
+      msg.textContent = "فلاش الكاميرا مدعوم على هذا الجهاز — شغّله لرصد أوضح في الظلام.";
+    } else {
+      btn.disabled = true; btn.textContent = "🔦 الفلاش — غير مدعوم هنا";
+      msg.textContent = "بصراحة: متصفحك أو كاميرتك الحالية لا تتيح التحكم بالفلاش من صفحة ويب (شائع على آيفون). جرّب الكاميرا الخلفية، أو فعّل «تعزيز الإضاءة المنخفضة» بدلاً منه.";
+    }
+  }
+  function resetScene(){
+    detector.reset();
+    detector.setSensitivity(Number($("sens").value));
+    targets = detector.targets;
+    selectedId = null;
+    perimTracker.reset();
+    loiterTracker.reset();
+    if (followId !== null) setFollow(null);
+  }
+
+  async function startMode(newMode){
+    hideMsg();
+    ensureAudio();            // unlock loud audio inside the tap gesture
+    loadAiModel();
+    if (newMode === "sweep"){
+      listenSensors();
+      headingOffset = 0; initialAlpha = null; sensorWarned = false;
+      if (headingSource === "calibrated") headingSource = "none";
+      var perm = await requestSensorPermission();
+      if (perm === "denied"){
+        showMsg("رفضتَ إذن مستشعرات الحركة والاتجاه، فلن تصل قراءات البوصلة. يمكنك السماح بها من إعدادات المتصفح ثم إعادة البدء عبر الرادار. الكاميرا وكشف الحركة والصوت ستعمل، لكن الاتجاهات ستكون نسبية.", "err");
+      }
+    }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+      setStatus("الكاميرا غير متاحة في هذا المتصفح", "err");
+      showMsg("هذا المتصفح لا يدعم الوصول إلى الكاميرا. جرّب متصفحاً حديثاً على هاتفك.", "err");
+      return;
+    }
+    mode = newMode;
+    setStatus(newMode === "sweep" ? "جارٍ بدء وضع الرادار وطلب إذن الكاميرا…" : "جارٍ طلب إذن الكاميرا…");
+    try{
+      var s = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: facing }, width: { ideal: 1280 }, height: { ideal: 960 } },
+        audio: false
+      });
+      stopStream();
+      stream = s; video.srcObject = s; running = true; startedAt = performance.now();
+      torchOn = false;
+      if (!sessionActive){ sessionActive = true; resetSessionStats(); }
+      resetScene();
+      stopAlarm();
+      await video.play();
+      startClipSegment();
+      setRunningUI();
+      restoreStatus();
+      if (newMode === "sweep"){
+        showMsg("وضع الرادار يعمل: امسك الهاتف عمودياً ودوّره ببطء حولك. الجسم الثابت يوضع عليه مربع مراقبة كهرماني بلا صوت، فإذا تحرك تبعه المربع والتُقطت صورته وصدر الصوت العالي في اتجاهه الحقيقي. التدوير السريع جداً يُحتسب تغيّر مشهد لا أهدافاً، فامسح ببطء.", "info");
+      } else {
+        showMsg("الكاميرا الحية تراقب الآن: الجسم الثابت يوضع عليه مربع مراقبة كهرماني فقط بلا صوت وبلا التقاط، فإذا بدأ يتحرك تبعه المربع وتحول للأخضر مع صوت إنذار عالٍ وصورته الحقيقية في السجل على اليمين.", "info");
+      }
+    }catch(err){
+      running = false; mode = null; setRunningUI();
+      setStatus("تعذّر تشغيل الكاميرا", "err");
+      var m = "تعذّر تشغيل الكاميرا.";
+      if (err && err.name === "NotAllowedError") m = "رفضتَ إذن الكاميرا أو منعه المتصفح. اسمح بالكاميرا من إعدادات المتصفح ثم حاول مجدداً.";
+      else if (err && err.name === "NotFoundError") m = "لا توجد كاميرا متصلة بهذا الجهاز.";
+      else if (err && err.name === "NotReadableError") m = "الكاميرا مشغولة بتطبيق آخر. أغلقه وحاول مجدداً.";
+      showMsg(m, "err");
+    }
+  }
+
+  function stopAll(){
+    running = false; mode = null; sessionActive = false; torchOn = false;
+    stopClipRecorder();
+    setFollow(null);
+    stopStream(); stopAlarm();
+    resetScene();
+    motionLevel = 0;
+    drawOverlay();
+    setRunningUI();
+    restoreStatus();
+    hideMsg();
+  }
+
+  $("btnStartSweep").addEventListener("click", function(){ startMode("sweep"); });
+  $("btnStartLive").addEventListener("click", function(){ startMode("live"); });
+  $("btnStop").addEventListener("click", stopAll);
+  $("btnAck").addEventListener("click", ackAlarm);
+  $("btnMuteBanner").addEventListener("click", function(){ setMuted(!muted); });
+  $("muteToggle").addEventListener("change", function(){ setMuted(this.checked); });
+  $("alertToggle").addEventListener("change", function(){
+    if (!this.checked) stopAlarm();
+  });
+  $("volume").addEventListener("input", function(){
+    $("volumeOut").textContent = this.value + "%";
+    if (masterGain && audioCtx)
+      masterGain.gain.setTargetAtTime(Math.pow(volumeLevel(), 1.4) * 1.6, audioCtx.currentTime, 0.03);
+  });
+  $("btnTestSound").addEventListener("click", function(){
+    ensureAudio();
+    if (muted){
+      showMsg("الصوت مكتوم حالياً — ألغِ «كتم الصوت» ثم أعد الاختبار.", "info");
+      return;
+    }
+    playLoudAlert();
+    flashScreen();
+    if (navigator.vibrate) navigator.vibrate([260, 110, 260]);
+    showMsg("هذا صوت الإنذار بأعلى مستوى كما سيصدر عند التقاط كل جسم حقيقي — نغمة عالية فقط، بدون تعليق صوتي. إذا بقي منخفضاً فارفع صوت الجهاز نفسه وتأكد أن وضع الصامت غير مفعّل وأن مستوى صوت الإنذار هنا على ١٠٠٪.", "info");
+  });
+  $("btnCalibrate").addEventListener("click", function(){
+    if (rawHeading === null) return;
+    headingOffset = norm360(-rawHeading);
+    heading = 0;
+    headingSource = "calibrated";
+    showMsg("صُفِّر الاتجاه: وضعك الحالي صار ٠° على الرادار، والأجسام الجديدة ستُرسم نسبةً إليه. أعد البدء عبر الرادار للعودة إلى البوصلة الحقيقية.", "info");
+    lastList = 0;
+  });
+  $("btnFlip").addEventListener("click", function(){
+    facing = facing === "environment" ? "user" : "environment";
+    video.classList.toggle("mirror", facing === "user");
+    if (running){ var m = mode; stopClipRecorder(); stopStream(); running = false; stopAlarm(); startMode(m); }
+    else showMsg("ستُستخدم " + (facing === "user" ? "الكاميرا الأمامية" : "الكاميرا الخلفية") + " عند البدء.", "info");
+  });
+  $("btnSnap").addEventListener("click", function(){
+    if (!running || video.readyState < 2) return;
+    var c = document.createElement("canvas");
+    c.width = video.videoWidth; c.height = video.videoHeight;
+    var x = c.getContext("2d");
+    if (lowLight) x.filter = "brightness(1.45) contrast(1.18) saturate(1.12)";
+    if (facing === "user"){ x.translate(c.width, 0); x.scale(-1, 1); }
+    x.drawImage(video, 0, 0);
+    x.filter = "none";
+    x.setTransform(1, 0, 0, 1, 0, 0);
+    x.drawImage(overlay, 0, 0, c.width, c.height);
+    x.fillStyle = "rgba(0,0,0,.55)"; x.fillRect(0, c.height - 44, c.width, 44);
+    x.fillStyle = PAL.bright; x.font = "600 24px 'IBM Plex Mono',monospace";
+    x.textAlign = "left";
+    x.fillText("CAMERA RADAR " + (mode === "sweep" && heading !== null ? Math.round(heading) + "deg " : "") + nowTime() +
+      (gpsPos ? " GPS " + gpsText() : " GPS: not granted"), 16, c.height - 15);
+    var a = document.createElement("a");
+    a.download = "radar-snapshot.png";
+    a.href = c.toDataURL("image/png");
+    a.click();
+  });
+  $("btnClearLog").addEventListener("click", function(){
+    $("log").innerHTML = '<li class="empty" id="logEmpty">السجل فارغ — الالتقاطات الجديدة تظهر هنا على اليمين.</li>';
+    $("railThumbs").innerHTML = '<span class="rail-empty" id="railEmpty">صور الأجسام الملتقطة تظهر هنا</span>';
+    captureCount = 0;
+    $("railBadge").textContent = "0";
+    events = 0;
+    $("statEvents").textContent = "0";
+    $("logCount").textContent = "0 حدث";
+    document.querySelectorAll(".clip-video").forEach(function(v){
+      try{ URL.revokeObjectURL(v.src); }catch(e){}
+    });
+    reportCaptures = []; reportEvents = []; clipPending = [];
+    if (sessionActive) resetSessionStats();
+    else { capturedIds = {}; alertTotal = 0; watchIds = {}; captureWallTimes = []; renderTimeline(); }
+  });
+  /* captures drawer (narrow screens): slides in from the right */
+  function setCapturesOpen(open){
+    $("capturesPanel").classList.toggle("open", open);
+    $("drawerBackdrop").hidden = !open;
+    $("btnOpenCaptures").setAttribute("aria-expanded", open ? "true" : "false");
+  }
+  $("btnOpenCaptures").addEventListener("click", function(){ setCapturesOpen(true); });
+  $("btnCloseCaptures").addEventListener("click", function(){ setCapturesOpen(false); });
+  $("drawerBackdrop").addEventListener("click", function(){ setCapturesOpen(false); });
+  document.addEventListener("keydown", function(e){
+    if (e.key === "Escape"){ setCapturesOpen(false); $("lightbox").classList.remove("show"); }
+  });
+  $("sens").addEventListener("input", function(){
+    $("sensOut").textContent = this.value;
+    detector.setSensitivity(Number(this.value));
+    var val = this.value;
+    document.querySelectorAll(".presets button").forEach(function(b){
+      b.setAttribute("aria-pressed", b.dataset.sens === val ? "true" : "false");
+    });
+  });
+  document.querySelectorAll(".presets button").forEach(function(b){
+    b.addEventListener("click", function(){
+      var s = $("sens");
+      s.value = b.dataset.sens;
+      s.dispatchEvent(new Event("input"));
+    });
+  });
+  $("btnAiRetry").addEventListener("click", function(){
+    aiState = "idle";
+    loadAiModel();
+  });
+  $("btnLightboxClose").addEventListener("click", function(){
+    $("lightbox").classList.remove("show");
+  });
+  $("lightbox").addEventListener("click", function(e){
+    if (e.target === this) this.classList.remove("show");
+  });
+  radar.addEventListener("click", function(e){
+    var rect = radar.getBoundingClientRect();
+    var x = (e.clientX - rect.left) / rect.width - 0.5;
+    var y = (e.clientY - rect.top) / rect.height - 0.5;
+    var range = Math.hypot(x, y) * 2;
+    var bearing = Math.atan2(x, -y) * 180 / Math.PI;
+    var best = null, bestD = 1e9;
+    targets.forEach(function(t){
+      var d = Math.hypot(angDiff(t.bearing, bearing) / 60, t.range - range);
+      if (d < bestD){ bestD = d; best = t; }
+    });
+    selectTarget((best && bestD < 0.28 && selectedId !== best.id) ? best.id : null, true);
+  });
+  $("sweepSpeed").addEventListener("input", function(){
+    sweepSpeed = Number(this.value);
+    $("sweepOut").textContent = this.value + "°/ث";
+  });
+
+  /* ---- watch zones ---- */
+  $("zoneSky").addEventListener("change", function(){ zones.sky = this.checked; drawOverlay(); });
+  $("zoneGround").addEventListener("change", function(){ zones.ground = this.checked; drawOverlay(); });
+  $("zoneCustom").addEventListener("change", function(){ zones.custom = this.checked; drawOverlay(); });
+  $("btnDrawZone").addEventListener("click", function(){
+    if (!running){
+      showMsg("شغّل الرادار أو الكاميرا الحية أولاً، ثم ارسم المنطقة على صورة الكاميرا الحية.", "info");
+      return;
+    }
+    drawingZone = true; zoneDrag = null;
+    camBox.classList.add("drawing");
+    $("zoneMsg").textContent = "وضع الرسم مفعّل: اسحب إصبعك على صورة الكاميرا لرسم مستطيل حول المنطقة (باب، نافذة، مدخل…).";
+    camBox.scrollIntoView({ behavior: "smooth", block: "center" });
+  });
+  $("btnClearZone").addEventListener("click", function(){
+    zones.rect = null; drawingZone = false; zoneDrag = null;
+    camBox.classList.remove("drawing");
+    this.disabled = true;
+    $("zoneMsg").textContent = "مُسحت المنطقة المرسومة — التنبيه الآن حسب شريطي السماء والأرض فقط.";
+    drawOverlay();
+  });
+  function camPoint(e){
+    var r = camBox.getBoundingClientRect();
+    var px = (e.clientX - r.left) / r.width;
+    var py = (e.clientY - r.top) / r.height;
+    if (followCur.z > 1.004){   // undo the digital-follow zoom/pan
+      px = (px - followCur.tx) / followCur.z;
+      py = (py - followCur.ty) / followCur.z;
+    }
+    return { x: Math.max(0, Math.min(1, px)), y: Math.max(0, Math.min(1, py)) };
+  }
+  var zoneStart = null;
+  camBox.addEventListener("pointerdown", function(e){
+    if (!drawingZone && !drawingLine) return;
+    e.preventDefault();
+    try{ camBox.setPointerCapture(e.pointerId); }catch(err){}
+    if (drawingLine){
+      lineStart = camPoint(e);
+      lineDrag = { a: lineStart, b: lineStart };
+    } else {
+      zoneStart = camPoint(e);
+      zoneDrag = { x: zoneStart.x, y: zoneStart.y, w: 0, h: 0 };
+    }
+    drawOverlay();
+  });
+  camBox.addEventListener("pointermove", function(e){
+    if (drawingLine && lineStart){
+      lineDrag = { a: lineStart, b: camPoint(e) };
+      drawOverlay();
+      return;
+    }
+    if (!drawingZone || !zoneStart) return;
+    var p = camPoint(e);
+    zoneDrag = { x: Math.min(zoneStart.x, p.x), y: Math.min(zoneStart.y, p.y),
+                 w: Math.abs(p.x - zoneStart.x), h: Math.abs(p.y - zoneStart.y) };
+    drawOverlay();
+  });
+  camBox.addEventListener("pointerup", function(e){
+    if (drawingLine && lineStart){
+      var lp = camPoint(e);
+      var a = lineStart;
+      lineStart = null; lineDrag = null; drawingLine = false;
+      camBox.classList.remove("drawing-line");
+      if (Math.hypot(lp.x - a.x, lp.y - a.y) > 0.08){
+        perimeter = { a: a, b: lp };
+        perimTracker.setLine(perimeter);
+        $("btnClearLine").disabled = false;
+        $("lineMsg").textContent = "خط المحيط مسلّح على الكاميرا — أي جسم متتبَّع يعبره من الجهة (أ) إلى (ب) أو العكس سيصدر عنه إنذار عبور مميّز وتُلتقط صورته ومقطعه ويُسجَّل اتجاه العبور.";
+        reportEvents.push({ at: Date.now(), kind: "خط المحيط",
+          text: "رسم المستخدم خط محيط على صورة الكاميرا وسلّحه" });
+      } else {
+        $("lineMsg").textContent = "الخط قصير جداً — اضغط «رسم خط المحيط» واسحب خطاً أطول عبر المدخل.";
+      }
+      drawOverlay();
+      return;
+    }
+    if (!drawingZone || !zoneStart) return;
+    var p = camPoint(e);
+    var rect = { x: Math.min(zoneStart.x, p.x), y: Math.min(zoneStart.y, p.y),
+                 w: Math.abs(p.x - zoneStart.x), h: Math.abs(p.y - zoneStart.y) };
+    zoneStart = null; zoneDrag = null; drawingZone = false;
+    camBox.classList.remove("drawing");
+    if (rect.w > 0.05 && rect.h > 0.05){
+      zones.rect = rect;
+      $("btnClearZone").disabled = false;
+      $("zoneMsg").textContent = "رُسمت المنطقة البنفسجية على الكاميرا — جسم يبدأ الحركة داخلها " +
+        (zones.custom ? "سيُنبَّه بصوت عالٍ." : "سيُلتقط بصورة فقط بلا صوت (تنبيه المنطقة مغلق).");
+    } else {
+      $("zoneMsg").textContent = "المنطقة صغيرة جداً — اضغط «رسم منطقة» واسحب مستطيلاً أكبر.";
+    }
+    drawOverlay();
+  });
+  // tap a body box on the camera -> its detail panel
+  camBox.addEventListener("click", function(e){
+    if (!running || drawingZone || drawingLine) return;
+    var p = camPoint(e), best = null, bestArea = 1e9;
+    targets.forEach(function(t){
+      if (!t.box) return;
+      if (p.x >= t.box.x && p.x <= t.box.x + t.box.w &&
+          p.y >= t.box.y && p.y <= t.box.y + t.box.h){
+        var area = t.box.w * t.box.h;
+        if (area < bestArea){ bestArea = area; best = t; }
+      }
+    });
+    if (best) selectTarget(best.id, true);
+  });
+
+  /* ---- low-light enhancement ---- */
+  $("lowLightToggle").addEventListener("change", function(){
+    lowLight = this.checked;
+    video.classList.toggle("lowlight", lowLight);
+    prevGray = null;
+    showMsg(lowLight
+      ? "تعزيز الإضاءة المنخفضة مفعّل: سطوع وتباين حقيقيان على المعاينة وتحليل الحركة والصور الملتقطة."
+      : "أُوقف تعزيز الإضاءة المنخفضة — عادت الصورة والتحليل إلى طبيعتهما.", "info");
+  });
+
+  /* ---- torch (only where the device really supports it) ---- */
+  $("btnTorch").addEventListener("click", function(){
+    if (!running || !stream) return;
+    var track = stream.getVideoTracks && stream.getVideoTracks()[0];
+    if (!track || !torchSupported){
+      showMsg("الفلاش غير متاح للتحكم من المتصفح على هذه الكاميرا — جرّب الكاميرا الخلفية أو «تعزيز الإضاءة المنخفضة».", "err");
+      return;
+    }
+    var want = !torchOn;
+    track.applyConstraints({ advanced: [{ torch: want }] }).then(function(){
+      torchOn = want;
+      updateTorchUI();
+    }).catch(function(){
+      showMsg("رفض الجهاز تشغيل الفلاش من المتصفح رغم إعلانه الدعم — يبقى تعزيز الإضاءة المنخفضة بديلاً حقيقياً.", "err");
+    });
+  });
+
+  /* ---- fullscreen radar ---- */
+  $("btnFullscreen").addEventListener("click", function(){
+    var panel = $("radarPanel");
+    if (document.fullscreenElement){ document.exitFullscreen(); return; }
+    if (panel.classList.contains("fs-fallback")){
+      panel.classList.remove("fs-fallback");
+      this.textContent = "⛶ ملء الشاشة";
+      sizeRadar();
+      return;
+    }
+    var self = this;
+    function fallback(){
+      panel.classList.add("fs-fallback");
+      self.textContent = "✕ الخروج من ملء الشاشة";
+      sizeRadar();
+    }
+    if (panel.requestFullscreen){
+      var pr = panel.requestFullscreen();
+      if (pr && pr.catch) pr.catch(fallback);
+    } else fallback();
+  });
+  document.addEventListener("fullscreenchange", function(){ sizeRadar(); });
+
+  /* ---- sensitivity auto-calibration from the real noise floor ---- */
+  $("btnCalibrateSens").addEventListener("click", function(){
+    if (!running){
+      $("calibMsg").textContent = "شغّل الرادار أو الكاميرا الحية أولاً وثبّت الهاتف نحو المشهد، ثم اضغط المعايرة لقياس ضجيج كاميرتك الحقيقي وضبط الحساسية عليه.";
+      return;
+    }
+    calibActive = true; calibSamples = [];
+    $("calibMsg").textContent = "جارٍ قياس أرضية ضجيج المشهد الحقيقي… ثبّت الهاتف ولا تحرّكه نحو ثانيتين.";
+  });
+
+  /* ---- detail + lightbox actions ---- */
+  $("btnDetailClose").addEventListener("click", function(){ selectTarget(null, false); });
+  $("detailImg").addEventListener("click", function(){
+    if (detailSrc) openLightbox(detailSrc, detailCaption);
+  });
+  $("btnDetailEnlarge").addEventListener("click", function(){
+    if (detailSrc) openLightbox(detailSrc, detailCaption);
+    else showMsg("لا صورة لهذا الجسم بعد — شغّل الكاميرا واضغطه لالتقاط صورته الحقيقية.", "info");
+  });
+  $("btnDetailDownload").addEventListener("click", function(){
+    if (detailSrc) downloadCapture(detailSrc, "radar-target.jpg");
+  });
+  $("btnDetailShare").addEventListener("click", function(){
+    if (detailSrc) shareCapture(detailSrc, detailCaption);
+  });
+  $("btnLightboxDownload").addEventListener("click", function(){
+    if (lightboxSrc) downloadCapture(lightboxSrc, "radar-capture.jpg");
+  });
+  $("btnLightboxShare").addEventListener("click", function(){
+    if (lightboxSrc) shareCapture(lightboxSrc, lightboxCaption);
+  });
+
+  /* ---- advanced intelligence tools: UI wiring ---- */
+  $("btnStealth").addEventListener("click", function(){
+    stealth = !stealth;
+    document.body.classList.toggle("stealth", stealth);
+    PAL = stealth ? PAL_RED : PAL_GREEN;
+    this.setAttribute("aria-pressed", stealth ? "true" : "false");
+    this.textContent = stealth ? "☀ العودة للوضع الأخضر" : "🌙 الوضع الليلي المتخفي";
+    drawOverlay();
+    showMsg(stealth
+      ? "الوضع الليلي المتخفي مفعّل: كونسول أحمر عميق يحفظ رؤيتك الليلية ولا يفضح موقعك بوهج أخضر. كل الرصد والصوت كما هما."
+      : "عدت إلى الوضع الأخضر الاعتيادي.", "info");
+  });
+  $("btnDrawLine").addEventListener("click", function(){
+    if (!running || mode !== "live"){
+      showMsg("خط المحيط يعمل في وضع الكاميرا الحية الثابتة فقط — شغّل «البدء عبر الكاميرا الحية» وثبّت الهاتف، ثم ارسم الخط. في وضع الرادار يتحرك المشهد مع الهاتف فلا يُحتسب عبور.", "info");
+      return;
+    }
+    drawingLine = true; lineDrag = null; lineStart = null;
+    drawingZone = false; zoneDrag = null; zoneStart = null;
+    camBox.classList.add("drawing-line");
+    camBox.classList.remove("drawing");
+    $("lineMsg").textContent = "وضع رسم الخط مفعّل: اسحب إصبعك على صورة الكاميرا من طرف المدخل إلى طرفه الآخر.";
+    camBox.scrollIntoView({ behavior: "smooth", block: "center" });
+  });
+  $("btnClearLine").addEventListener("click", function(){
+    perimeter = null; drawingLine = false; lineDrag = null; lineStart = null;
+    perimTracker.setLine(null);
+    camBox.classList.remove("drawing-line");
+    this.disabled = true;
+    $("lineMsg").textContent = "مُسح خط المحيط وأُلغي تسليحه — لن يصدر أي تنبيه عبور.";
+    drawOverlay();
+  });
+  $("loiterToggle").addEventListener("change", function(){
+    loiterEnabled = this.checked;
+    if (!loiterEnabled) loiterTracker.reset();
+    showMsg(loiterEnabled
+      ? "تنبيه البقاء الطويل مفعّل: جسم يبقى داخل منطقة المراقبة " + loiterSecs + " ثانية سيُنبَّه ويُلتقط."
+      : "أُوقف تنبيه البقاء الطويل.", "info");
+  });
+  $("loiterSecs").addEventListener("input", function(){
+    loiterSecs = Number(this.value);
+    $("loiterOut").textContent = loiterSecs + " ثانية";
+    loiterTracker.setThreshold(loiterSecs);
+  });
+  $("heatToggle").addEventListener("change", function(){
+    heatEnabled = this.checked;
+    drawOverlay();
+    if (heatEnabled)
+      showMsg("خريطة حرارة الحركة ظاهرة: تتراكم من حركة مشهدك الحقيقية طوال الجلسة، والأحمر أكثر موضع تحرّك. إخفاؤها لا يمحو التراكم — استخدم «تصفير خريطة الحرارة» لذلك.", "info");
+  });
+  $("btnClearHeat").addEventListener("click", function(){
+    heatGrid = new Float32Array(64 * 48); heatMax = 0.0001;
+    drawOverlay();
+    showMsg("صُفِّرت خريطة حرارة الحركة — ستبدأ التراكم من جديد من حركة المشهد الحقيقية.", "info");
+  });
+  $("flowToggle").addEventListener("change", function(){
+    flowEnabled = this.checked;
+    if (!flowEnabled){ flowVectors = []; prevFlowGray = null; }
+    drawOverlay();
+    if (flowEnabled)
+      showMsg("أسهم التدفق البصري ظاهرة: متجهات حركة حقيقية بمطابقة كتل الصورة بين الإطارات المتتالية، وطول السهم مضخّم ثلاث مرات للعرض. المشهد الثابت لا ينتج أسهماً.", "info");
+  });
+  function toggleFollowFor(id){
+    if (followId !== null && (id === null || followId === id)){ setFollow(null); return; }
+    if (id === null){
+      showMsg("حدّد جسماً أولاً بالضغط عليه على الرادار أو الكاميرا أو في قائمة الأجسام، ثم اقفل التتبّع الرقمي عليه.", "info");
+      return;
+    }
+    setFollow(id);
+    camBox.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+  $("btnFollow").addEventListener("click", function(){ toggleFollowFor(selectedId); });
+  $("btnDetailFollow").addEventListener("click", function(){ toggleFollowFor(selectedId); });
+  $("followZoom").addEventListener("input", function(){
+    followZoom = Number(this.value) / 100;
+    $("followZoomOut").textContent = this.value + "%";
+  });
+  $("clipToggle").addEventListener("change", function(){
+    clipsEnabled = this.checked;
+    if (!clipsEnabled) stopClipRecorder();
+    else startClipSegment();
+    updateClipUI();
+  });
+  $("btnGps").addEventListener("click", toggleGps);
+  $("btnReport").addEventListener("click", exportReport);
+
+  setRunningUI();
+  updateAlarmUI();
+  renderTimeline();
+  updateClipUI();
+  updateGpsUI();
+  updateFollowUI();
+})();
+</script>
+</body>
+</html>
