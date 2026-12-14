@@ -17,6 +17,7 @@
     --accent:#2bff8f; --accent2:#22d3ee; --accent-dim:#0a7a43; --accent-ink:#02120a;
     --amber:#ffb52e; --red:#ff4d5e; --violet:#c084fc; --screen:#020d07;
     --shadow:0 18px 44px rgba(0,0,0,.55); --r:18px;
+    --bottom-padding:0px; /* standalone default; a host shell may raise it */
   }
   *{box-sizing:border-box}
   html{-webkit-text-size-adjust:100%}
@@ -158,13 +159,18 @@
   .sensor .src{color:var(--muted);font-size:.88rem;line-height:1.7}
   .sensor .src b{color:var(--ink)}
 
-  .cam-box{position:relative;border-radius:15px;overflow:hidden;background:#000;aspect-ratio:4/3;border:1px solid var(--line)}
-  .cam-box video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+  /* The box aspect-ratio is synced in JS to the real camera stream, so
+     object-fit:cover never crops: normalised box coords land exactly
+     on the body on any phone (portrait stream included). */
+  .cam-box{position:relative;width:100%;margin-inline:auto;border-radius:15px;overflow:hidden;background:#000;aspect-ratio:4/3;border:1px solid var(--line)}
+  .cam-stage{position:absolute;inset:0;transform-origin:0 0;will-change:transform;z-index:0}
+  .cam-box video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0;background:#000}
   .cam-box video.mirror{transform:scaleX(-1)}
   .cam-box video.lowlight{filter:brightness(1.45) contrast(1.18) saturate(1.12)}
   .cam-box.drawing{cursor:crosshair;touch-action:none;outline:2px dashed var(--violet);outline-offset:-2px}
-  #overlay{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-  .cam-empty{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:20px;color:#bfe9d2;
+  /* Target boxes + numbers: explicitly above the video, always. */
+  #overlay{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;z-index:1}
+  .cam-empty{position:absolute;inset:0;z-index:3;display:grid;place-items:center;text-align:center;padding:20px;color:#bfe9d2;
     background:radial-gradient(circle at 50% 42%,#0a2c1b 0,#04140c 68%)}
   .cam-empty svg{opacity:.9;margin-bottom:8px}
   .cam-empty p{margin:0;max-width:34ch;line-height:1.75;font-size:.95rem}
@@ -323,7 +329,6 @@
   #btnStealth[aria-pressed="true"]{background:rgba(255,59,48,.18);border-color:#ff3b30;color:#ffb3ab;outline:none}
 
   /* ---- digital-follow stage (video + overlay zoom together) ---- */
-  .cam-stage{position:absolute;inset:0;transform-origin:0 0;will-change:transform}
   .cam-stage video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
   .cam-box.drawing-line{cursor:crosshair;touch-action:none;outline:2px dashed #ff3860;outline-offset:-2px}
 
@@ -480,7 +485,7 @@
         <h2>الكاميرا الحية <span class="tag" id="camTag">متوقفة</span></h2>
         <div class="cam-box" id="camBox">
           <div class="cam-stage" id="camStage">
-            <video id="video" playsinline muted autoplay></video>
+            <video id="video" playsinline webkit-playsinline muted autoplay disablepictureinpicture></video>
             <canvas id="overlay"></canvas>
           </div>
           <span class="cam-live"><i></i> مباشر — تحليل حركة</span>
@@ -661,8 +666,8 @@
   </figure>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js"></script>
+<!-- COCO-SSD libraries are loaded dynamically by loadAiModel() so a slow
+     or blocked CDN can never delay the page or the motion boxes. -->
 <script>
 /*CORE-START*/
 /* ===== RadarCore: strict real-motion detection =====
@@ -1528,6 +1533,33 @@ var RadarIntel = (function(){
   var radar = $("radar"), rctx = radar.getContext("2d");
   var video = $("video"), overlay = $("overlay"), octx = overlay.getContext("2d");
   var camBox = $("camBox"), msgBox = $("msgBox");
+
+  /* Match the camera box to the REAL stream aspect (portrait on phones).
+     With a fixed 4:3 box, object-fit:cover crops a portrait stream and
+     every normalised target box lands off the body. Syncing the aspect
+     makes cover a no-crop fit, so overlay coords == displayed coords.
+     Height is capped by narrowing the box (never by cropping). */
+  function syncCamAspect(){
+    var vw = video.videoWidth, vh = video.videoHeight;
+    if (!vw || !vh){
+      camBox.style.aspectRatio = "4 / 3";
+      camBox.style.maxWidth = "";
+      return;
+    }
+    camBox.style.aspectRatio = vw + " / " + vh;
+    var parentW = camBox.parentElement ? camBox.parentElement.clientWidth : 0;
+    var maxH = Math.max(240, (window.innerHeight || 700) * 0.82);
+    var maxWByH = maxH * vw / vh;
+    camBox.style.maxWidth = (parentW && maxWByH < parentW)
+      ? Math.round(maxWByH) + "px" : "";
+  }
+  video.addEventListener("loadedmetadata", syncCamAspect);
+  video.addEventListener("playing", syncCamAspect);
+  video.addEventListener("resize", syncCamAspect);
+  window.addEventListener("resize", function(){ syncCamAspect(); drawOverlay(); });
+  window.addEventListener("orientationchange", function(){
+    setTimeout(function(){ syncCamAspect(); drawOverlay(); }, 250);
+  });
 
   var FOV = 60;
   var PROC_W = 192, PROC_H = 144;
@@ -2474,21 +2506,45 @@ var RadarIntel = (function(){
     $("aiStatus").className = "ai-status" + (cls ? " " + cls : "");
     $("btnAiRetry").hidden = cls !== "failed";
   }
+  /* The model libraries load dynamically and asynchronously: motion
+     boxes + target numbers NEVER wait for them. If the CDN is slow or
+     blocked, detection and boxes work alone and the status says so. */
+  function loadScriptOnce(src){
+    return new Promise(function(resolve, reject){
+      var s = document.createElement("script");
+      s.src = src; s.async = true;
+      var done = false;
+      var timer = setTimeout(function(){
+        if (!done){ done = true; reject(new Error("timeout")); }
+      }, 25000);
+      s.onload = function(){ if (!done){ done = true; clearTimeout(timer); resolve(); } };
+      s.onerror = function(){ if (!done){ done = true; clearTimeout(timer); reject(new Error("load")); } };
+      document.head.appendChild(s);
+    });
+  }
   function loadAiModel(){
     if (aiState === "loading" || aiState === "ready") return;
-    if (typeof cocoSsd === "undefined" || typeof tf === "undefined"){
-      aiState = "failed";
-      setAiStatus("تعذّر تحميل نموذج التعرّف على الأجسام (مكتبته لم تصل — لا إنترنت أو محجوبة). يعمل كشف الحركة الحقيقي وحده الآن، والأجسام تظهر «جسم متحرّك — لم يُصنَّف» بدون أي تسمية مختلَقة، مع صورتها الملتقطة.", "failed");
-      return;
-    }
     aiState = "loading";
-    setAiStatus("جارٍ تحميل نموذج التعرّف على الأجسام (COCO-SSD) ليعمل على جهازك… كشف الحركة الحقيقي يعمل من الآن.", "");
-    cocoSsd.load({ base: "mobilenet_v2" }).then(function(model){
+    setAiStatus("جارٍ تحميل نموذج التعرّف على الأجسام (COCO-SSD) ليعمل على جهازك… كشف الحركة الحقيقي ومربعات الأهداف وأرقامها تعمل من الآن بدون انتظاره.", "");
+    var libs = Promise.resolve();
+    if (typeof tf === "undefined")
+      libs = libs.then(function(){
+        return loadScriptOnce("https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js");
+      });
+    if (typeof cocoSsd === "undefined")
+      libs = libs.then(function(){
+        return loadScriptOnce("https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js");
+      });
+    libs.then(function(){
+      if (typeof cocoSsd === "undefined" || typeof tf === "undefined")
+        throw new Error("libs");
+      return cocoSsd.load({ base: "mobilenet_v2" });
+    }).then(function(model){
       aiModel = model; aiState = "ready";
       setAiStatus("نموذج التعرّف جاهز ويعمل على جهازك (COCO-SSD): يسمّي الجسم — إنسان، طائر، طيّارة، سيارة… — بثقته الحقيقية فقط، ويضع مربع مراقبة على الثابت بلا صوت، فإذا تحرك التُقط ونبّه. ما لا يعرفه يبقى «لم يُصنَّف».", "ready");
     }).catch(function(){
       aiState = "failed";
-      setAiStatus("تعذّر تحميل نموذج التعرّف على الأجسام (أوزانه لم تصل — لا إنترنت أو محجوبة). يعمل كشف الحركة الحقيقي وحده الآن، والأجسام تظهر «جسم متحرّك — لم يُصنَّف» بدون أي تسمية مختلَقة، مع صورتها الملتقطة.", "failed");
+      setAiStatus("تعذّر تحميل نموذج التعرّف على الأجسام (مكتبته أو أوزانه لم تصل — لا إنترنت أو محجوبة). يعمل كشف الحركة الحقيقي وحده الآن، ومربعات الأجسام وأرقامها تظهر كالمعتاد، والأجسام تظهر «جسم متحرّك — لم يُصنَّف» بدون أي تسمية مختلَقة، مع صورتها الملتقطة.", "failed");
     });
   }
   function handlePredictions(preds){
@@ -2509,6 +2565,7 @@ var RadarIntel = (function(){
       handleCoreEvents(events);
     });
     syncTargetUi(now);
+    drawOverlay();
   }
   function runAi(now){
     if (!running || aiState !== "ready" || aiBusy || video.readyState < 2) return;
@@ -2537,8 +2594,7 @@ var RadarIntel = (function(){
         lastGlobalNote = nowF;
         showMsg("تدوير سريع جداً للهاتف — أوقف النظام الرصد مؤقتاً حتى لا يُحتسب تدفق المشهد أهدافاً. دوّر ببطء وسيستأنف الرصد تلقائياً.", "info");
       }
-      drawOverlay();
-      return;
+      return; // boxes keep drawing from the main loop
     }
     var mirror = (facing === "user");
     pctx.save();
@@ -2596,15 +2652,25 @@ var RadarIntel = (function(){
         ? "تدوير سريع للهاتف أو تغيّر شامل في المشهد — أوقف النظام إنشاء الأهداف مؤقتاً ولم يُحتسب أي جسم. دوّر الهاتف ببطء أكثر."
         : "اهتزاز أو تغيّر شامل في المشهد (حركة الكاميرا أو الإضاءة) — أوقف النظام إنشاء الأهداف مؤقتاً ولم يُحتسب أي جسم. ثبّت الجهاز لرصد أدق.", "info");
     }
-    drawOverlay();
+    // drawOverlay runs every animation frame in the main loop.
   }
 
   // Camera boxes follow every body: amber dashed = stationary, watch
   // only (no capture, no sound); green solid = moving, captured+alerted.
+  // Drawn every animation frame from the main loop — independent of the
+  // motion-processing tick and of the COCO-SSD model — sized to the
+  // camera box's displayed pixels at devicePixelRatio so the box and
+  // its target number stay sharp and legible on a phone.
   function drawOverlay(){
-    var w = camBox.clientWidth, h = camBox.clientHeight;
+    var rect = camBox.getBoundingClientRect();
+    var w = Math.round(rect.width), h = Math.round(rect.height);
     if (!w || !h) return;
-    if (overlay.width !== w || overlay.height !== h){ overlay.width = w; overlay.height = h; }
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var bwPx = Math.round(w * dpr), bhPx = Math.round(h * dpr);
+    if (overlay.width !== bwPx || overlay.height !== bhPx){
+      overlay.width = bwPx; overlay.height = bhPx;
+    }
+    octx.setTransform(dpr, 0, 0, dpr, 0, 0);
     octx.clearRect(0, 0, w, h);
     if (!running) return;
     var now = performance.now();
@@ -2703,27 +2769,38 @@ var RadarIntel = (function(){
       // at its place (fading) until it moves again or expires.
       if (mode === "sweep" ? age > 2600 : age > 12000) return;
       var moving = t.state === "moving";
-      var alpha = age < 2600 ? 1 : Math.max(0.4, 1 - (age - 2600) / 9000);
+      var alpha = age < 2600 ? 1 : Math.max(0.45, 1 - (age - 2600) / 9000);
       var b = t.box;
       var x = b.x * w, y = b.y * h, bw = b.w * w, bh = b.h * h;
+      // Display-only minimum size so a small/distant body still gets a
+      // clearly visible box around it (tracking coords are untouched).
+      if (bw < 30){ x -= (30 - bw) / 2; bw = 30; }
+      if (bh < 30){ y -= (30 - bh) / 2; bh = 30; }
+      x = Math.max(1, Math.min(x, Math.max(1, w - bw - 1)));
+      y = Math.max(1, Math.min(y, Math.max(1, h - bh - 1)));
       octx.save();
       octx.globalAlpha = alpha;
-      octx.lineWidth = moving ? 3 : 2;
-      octx.strokeStyle = moving ? PAL.hex : "#ffb52e";
-      octx.fillStyle = moving ? "rgba(" + PAL.rgb + ",.13)" : "rgba(255,181,46,.05)";
-      octx.setLineDash(moving ? [] : [7, 5]);
+      octx.fillStyle = moving ? "rgba(" + PAL.rgb + ",.13)" : "rgba(255,181,46,.06)";
       octx.fillRect(x, y, bw, bh);
+      // Dark under-stroke first: the coloured box stays visible against
+      // bright sky, pale walls and dark scenes alike.
+      octx.setLineDash(moving ? [] : [8, 5]);
+      octx.lineWidth = (moving ? 3.5 : 2.5) + 2.5;
+      octx.strokeStyle = "rgba(0,0,0,.6)";
+      octx.strokeRect(x, y, bw, bh);
+      octx.lineWidth = moving ? 3.5 : 2.5;
+      octx.strokeStyle = moving ? PAL.hex : "#ffb52e";
       octx.strokeRect(x, y, bw, bh);
       octx.setLineDash([]);
-      var L = Math.min(16, bw / 3, bh / 3);
-      octx.lineWidth = 3;
+      var L = Math.max(8, Math.min(18, bw / 3, bh / 3));
+      octx.lineWidth = 4;
       octx.beginPath();
       [[x,y,1,1],[x+bw,y,-1,1],[x,y+bh,1,-1],[x+bw,y+bh,-1,-1]].forEach(function(cn){
         octx.moveTo(cn[0] + cn[2] * L, cn[1]); octx.lineTo(cn[0], cn[1]); octx.lineTo(cn[0], cn[1] + cn[3] * L);
       });
       octx.stroke();
       octx.direction = "rtl";
-      octx.font = "700 13px 'IBM Plex Sans Arabic',Tahoma,sans-serif";
+      octx.font = "700 14px 'IBM Plex Sans Arabic',Tahoma,Arial,sans-serif";
       var txt = label(t.id) +
         (t.label ? " " + (CLASS_AR[t.label] || t.label) + " " + Math.round(t.labelScore * 100) + "%" : "") +
         (moving ? " — يتحرك" : " — ثابت، مراقبة");
@@ -2731,19 +2808,54 @@ var RadarIntel = (function(){
         var ld = loiterTracker.duration(t.id, now);
         if (ld >= 2) txt += " — بقاء " + Math.round(ld) + "/" + loiterSecs + "ث";
       }
-      var tw = octx.measureText(txt).width + 12;
-      var ly = Math.max(0, y - 22);
-      octx.fillStyle = "rgba(0,0,0,.65)";
-      octx.fillRect(x, ly, tw, 20);
+      var tw = Math.min(w - 2, octx.measureText(txt).width + 14);
+      var lx = Math.max(1, Math.min(x, w - tw - 1));
+      var ly = y >= 26 ? y - 24 : Math.min(h - 23, y + 2);
+      octx.fillStyle = moving ? "rgba(0,20,10,.82)" : "rgba(24,16,0,.82)";
+      octx.fillRect(lx, ly, tw, 22);
+      octx.strokeStyle = moving ? PAL.hex : "#ffb52e"; octx.lineWidth = 1.5;
+      octx.strokeRect(lx, ly, tw, 22);
       if (t.id === selectedId){
         octx.strokeStyle = "#ffffff"; octx.lineWidth = 1.5;
         octx.strokeRect(x - 4, y - 4, bw + 8, bh + 8);
       }
       octx.fillStyle = moving ? PAL.bright : "#ffd27a";
       octx.textAlign = "left"; octx.textBaseline = "middle";
-      octx.fillText(txt, x + 6, ly + 10);
+      octx.fillText(txt, lx + 7, ly + 11.5);
       octx.restore();
     });
+    // Candidate motion clusters not yet confirmed as a tracked body:
+    // an honest thin amber box the instant real motion is seen, so the
+    // user sees the body is being picked up before its number is
+    // assigned. No number, no capture, no sound until RadarCore
+    // confirms it as a target above.
+    if (detector && detector.pending && detector.pending.length){
+      octx.save();
+      octx.font = "600 11px 'IBM Plex Sans Arabic',Tahoma,Arial,sans-serif";
+      octx.direction = "rtl"; octx.textAlign = "left"; octx.textBaseline = "middle";
+      detector.pending.forEach(function(p){
+        if (!p.box || now - p.lastT > 700) return;
+        var px = p.box.x * w, py = p.box.y * h;
+        var pw = Math.max(24, p.box.w * w), ph = Math.max(24, p.box.h * h);
+        px = Math.max(1, Math.min(px, Math.max(1, w - pw - 1)));
+        py = Math.max(1, Math.min(py, Math.max(1, h - ph - 1)));
+        octx.setLineDash([5, 5]);
+        octx.lineWidth = 4; octx.strokeStyle = "rgba(0,0,0,.55)";
+        octx.strokeRect(px, py, pw, ph);
+        octx.lineWidth = 2; octx.strokeStyle = "rgba(255,181,46,.9)";
+        octx.strokeRect(px, py, pw, ph);
+        octx.setLineDash([]);
+        var ptxt = "حركة — جارٍ التأكد";
+        var ptw = octx.measureText(ptxt).width + 10;
+        var plx = Math.max(1, Math.min(px, w - ptw - 1));
+        var ply = py >= 22 ? py - 20 : Math.min(h - 19, py + 2);
+        octx.fillStyle = "rgba(24,16,0,.78)";
+        octx.fillRect(plx, ply, ptw, 18);
+        octx.fillStyle = "#ffd27a";
+        octx.fillText(ptxt, plx + 5, ply + 9.5);
+      });
+      octx.restore();
+    }
   }
 
   /* ---- radar scope drawing ---- */
@@ -3199,8 +3311,13 @@ var RadarIntel = (function(){
   }
 
   /* ---- main loop ---- */
-  var lastT = performance.now();
+  var lastT = performance.now(), loopErrLogged = false;
   function loop(now){
+    // Re-queue FIRST and guard the body: one throwing frame (a Safari
+    // quirk in any subsystem) must never freeze the radar or the
+    // target boxes for the rest of the session.
+    requestAnimationFrame(loop);
+    try{
     var dt = Math.min(0.1, (now - lastT) / 1000); lastT = now;
     if (!(mode === "sweep" && running)){
       var prevSweep = sweepAngle;
@@ -3244,8 +3361,13 @@ var RadarIntel = (function(){
     serviceAlarm(now);
     updateFollow(now);
     drawRadar(now);
+    // Boxes + numbers every frame, whatever the detection tick or the
+    // model are doing.
+    drawOverlay();
     refreshList(now);
-    requestAnimationFrame(loop);
+    }catch(e){
+      if (!loopErrLogged){ loopErrLogged = true; if (window.console) console.error(e); }
+    }
   }
   requestAnimationFrame(loop);
 
@@ -3269,6 +3391,7 @@ var RadarIntel = (function(){
         (mode === "sweep" ? " — وضع الرادار" : " — كاميرا حية")
       : "متوقفة";
     video.classList.toggle("mirror", facing === "user");
+    if (!running){ camBox.style.aspectRatio = "4 / 3"; camBox.style.maxWidth = ""; }
     updateTorchUI();
   }
   function updateTorchUI(){
@@ -3323,8 +3446,13 @@ var RadarIntel = (function(){
     mode = newMode;
     setStatus(newMode === "sweep" ? "جارٍ بدء وضع الرادار وطلب إذن الكاميرا…" : "جارٍ طلب إذن الكاميرا…");
     try{
+      // Ask for a stream shaped like the phone is held, so a portrait
+      // phone gets a portrait stream (the box aspect then syncs to it).
+      var portrait = (window.innerHeight || 0) >= (window.innerWidth || 0);
       var s = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: facing }, width: { ideal: 1280 }, height: { ideal: 960 } },
+        video: { facingMode: { ideal: facing },
+                 width: { ideal: portrait ? 960 : 1280 },
+                 height: { ideal: portrait ? 1280 : 960 } },
         audio: false
       });
       stopStream();
@@ -3334,6 +3462,8 @@ var RadarIntel = (function(){
       resetScene();
       stopAlarm();
       await video.play();
+      syncCamAspect();
+      drawOverlay();
       startClipSegment();
       setRunningUI();
       restoreStatus();
