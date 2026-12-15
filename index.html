@@ -6,232 +6,337 @@
 <title>رادار الكاميرا</title>
 <link rel="icon" href="data:,">
 <meta name="color-scheme" content="dark">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{
-  --bg:#05080a; --panel:rgba(13,20,24,.72); --panel2:rgba(18,28,34,.92);
-  --line:rgba(120,220,190,.16); --txt:#e8f4ef; --dim:#8fb3a6;
-  --grn:#2ee59d; --grn2:#12b981; --amb:#ffb020; --red:#ff4d5e;
-  --sat:env(safe-area-inset-top,0px); --sab:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+  --bg:#05070d; --glass:rgba(16,22,36,.62); --glass2:rgba(20,28,46,.88);
+  --line:rgba(148,197,255,.16); --line2:rgba(148,197,255,.28);
+  --txt:#eef4ff; --dim:#9db0cc; --grn:#2ee59d; --grn2:#10b981;
+  --amb:#ffb020; --red:#fb4d6d; --cyan:#38d6f5; --vio:#8b7cff;
+  --sat:env(safe-area-inset-top,0px);
+  --sab:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+  --spring:cubic-bezier(.22,1.36,.36,1);
 }
 [hidden]{display:none!important}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;margin:0}
 body{background:var(--bg);color:var(--txt);overflow:hidden;
-  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Kufi Arabic","Helvetica Neue",Arial,sans-serif;
+  font-family:"IBM Plex Sans Arabic",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
   font-variant-numeric:tabular-nums}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
-#app{position:fixed;inset:0;display:flex;flex-direction:column;padding-top:var(--sat)}
-#topbar{display:flex;align-items:center;gap:8px;padding:8px 12px;z-index:30}
-.pill{display:inline-flex;align-items:center;gap:6px;background:var(--panel);border:1px solid var(--line);
-  border-radius:999px;padding:5px 11px;font-size:12.5px;color:var(--dim);backdrop-filter:blur(14px);white-space:nowrap}
-.pill b{color:var(--txt);font-weight:600}
-.dot{width:8px;height:8px;border-radius:50%;background:#54665f;flex:none}
-.dot.live{background:var(--red);animation:pulse 1.6s infinite}
-@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
-#topbar .sp{flex:1}
-#clock{font-size:12.5px;color:var(--dim)}
-#stageWrap{flex:1;display:flex;min-height:0;padding:0 10px;gap:10px}
-#stage{position:relative;flex:1;min-width:0;border-radius:22px;overflow:hidden;background:#000;
-  border:1px solid var(--line);box-shadow:0 18px 50px rgba(0,0,0,.55)}
-#cam{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000}
-#overlay{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-#scopeMain{position:absolute;inset:0;width:100%;height:100%;display:none;background:radial-gradient(circle at 50% 50%,#0a1a14 0%,#050d0a 72%)}
+#app{position:fixed;inset:0;background:
+  radial-gradient(90% 60% at 80% -10%,rgba(56,214,245,.14),transparent 60%),
+  radial-gradient(80% 55% at 10% 110%,rgba(139,124,255,.13),transparent 60%),var(--bg)}
+#stage{position:absolute;inset:0;overflow:hidden;background:#000}
+#cam{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000;transition:filter .35s}
+body.lowlight #cam{filter:brightness(1.38) contrast(1.12) saturate(1.12)}
+#overlay{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3}
+#scopeMain{position:absolute;inset:0;width:100%;height:100%;display:none;
+  background:radial-gradient(circle at 50% 46%,#0b1a24 0%,#060b16 62%,#04060c 100%)}
 body.mode-radar #scopeMain{display:block}
-body.mode-radar #cam{inset:auto;bottom:12px;inset-inline-start:12px;width:118px;height:158px;border-radius:14px;
-  border:1px solid var(--line);z-index:5;box-shadow:0 8px 24px rgba(0,0,0,.6)}
+body.mode-radar #cam{inset:auto;bottom:158px;left:12px;width:104px;height:140px;border-radius:18px;
+  border:1px solid var(--line2);z-index:5;box-shadow:0 14px 34px rgba(0,0,0,.6)}
 body.mode-radar #overlay{display:none}
-#pip{position:absolute;bottom:12px;inset-inline-start:12px;width:118px;height:118px;border-radius:50%;
-  border:1px solid var(--line);background:rgba(5,13,10,.88);z-index:5;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,.6)}
-#pip canvas{width:100%;height:100%;display:block}
 body.mode-radar #pip{display:none}
-#hud{position:absolute;top:10px;inset-inline-start:10px;z-index:6;display:flex;gap:6px;flex-wrap:wrap;max-width:85%}
-#alertFlash{position:absolute;inset:0;border:3px solid var(--grn);border-radius:22px;opacity:0;pointer-events:none;z-index:7}
+#pip{position:absolute;bottom:158px;left:12px;width:104px;height:104px;border-radius:50%;z-index:5;
+  border:1px solid var(--line2);background:rgba(6,12,22,.82);overflow:hidden;
+  box-shadow:0 14px 34px rgba(0,0,0,.55),inset 0 0 24px rgba(46,229,157,.12);backdrop-filter:blur(10px)}
+#pip canvas{width:100%;height:100%;display:block}
+#alertFlash{position:absolute;inset:0;border:3px solid var(--grn);opacity:0;pointer-events:none;z-index:7}
 #alertFlash.go{animation:flash .7s ease-out}
 @keyframes flash{0%{opacity:1}100%{opacity:0}}
-#trackInfo{position:absolute;bottom:12px;inset-inline-end:12px;z-index:6;background:var(--panel2);
-  border:1px solid var(--line);border-radius:14px;padding:9px 12px;font-size:12.5px;line-height:1.7;display:none;max-width:72%}
-#trackInfo b{color:var(--grn)}
-#rail{order:-1;width:66px;flex:none;display:flex;flex-direction:column;gap:8px;min-height:0}
-#railHead{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:7px 2px;text-align:center;backdrop-filter:blur(14px)}
-#railHead .n{font-size:19px;font-weight:700;color:var(--grn);line-height:1}
-#railHead .t{font-size:10.5px;color:var(--dim);margin-top:2px}
+/* floating top HUD */
+#topbar{position:absolute;top:calc(10px + var(--sat));inset-inline:12px;z-index:30;
+  display:flex;align-items:center;gap:7px;pointer-events:none}
+.pill{display:inline-flex;align-items:center;gap:6px;background:var(--glass);border:1px solid var(--line);
+  border-radius:999px;padding:6px 12px;font-size:12.5px;color:var(--dim);
+  backdrop-filter:blur(16px) saturate(1.4);white-space:nowrap;box-shadow:0 8px 22px rgba(0,0,0,.35)}
+.pill b{color:var(--txt);font-weight:700}
+.dot{width:8px;height:8px;border-radius:50%;background:#5b6b84;flex:none}
+.dot.live{background:var(--red);box-shadow:0 0 10px var(--red);animation:pulse 1.6s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+#topbar .sp{flex:1}
+#clock{font-size:12.5px;color:var(--dim);background:var(--glass);border:1px solid var(--line);
+  border-radius:999px;padding:6px 12px;backdrop-filter:blur(16px)}
+/* captures rail — physical right */
+#rail{position:absolute;top:calc(62px + var(--sat));right:12px;bottom:158px;width:66px;z-index:20;
+  display:flex;flex-direction:column;gap:8px;min-height:0}
+#railHead{background:var(--glass);border:1px solid var(--line);border-radius:18px;padding:8px 2px;
+  text-align:center;backdrop-filter:blur(16px) saturate(1.4);box-shadow:0 10px 26px rgba(0,0,0,.4)}
+#railHead .n{font-size:20px;font-weight:700;color:var(--grn);line-height:1}
+#railHead .t{font-size:10.5px;color:var(--dim);margin-top:3px}
 #caps{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:8px;scrollbar-width:none;padding-bottom:2px}
 #caps::-webkit-scrollbar{display:none}
-.cap{position:relative;flex:none;border-radius:13px;overflow:hidden;border:2px solid var(--grn2);padding:0;background:#0a1410;animation:capIn .35s cubic-bezier(.2,1.4,.4,1)}
+.cap{position:relative;flex:none;border-radius:15px;overflow:hidden;border:2px solid rgba(46,229,157,.75);
+  padding:0;background:#0a1410;box-shadow:0 10px 24px rgba(0,0,0,.45);
+  animation:capIn .45s var(--spring)}
 .cap img{width:100%;height:62px;object-fit:cover;display:block}
-.cap span{position:absolute;bottom:0;inset-inline:0;background:rgba(0,0,0,.62);font-size:10px;padding:2px 0;color:#c9ffe9}
-@keyframes capIn{from{transform:translateX(26px) scale(.8);opacity:0}to{transform:none;opacity:1}}
-#railEmpty{color:var(--dim);font-size:10.5px;text-align:center;line-height:1.6;padding:6px 2px}
-#bar{display:flex;flex-direction:column;gap:8px;padding:10px 12px calc(10px + var(--sab));z-index:30}
-#ctlRow{display:flex;align-items:center;justify-content:space-between;gap:5px}
-.ctl{width:48px;height:48px;flex:none;border-radius:16px;background:var(--panel);border:1px solid var(--line);
-  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;color:var(--dim);
-  backdrop-filter:blur(14px);transition:transform .12s,color .12s}
-.ctl:active{transform:scale(.92)}
-.ctl svg{width:21px;height:21px}
-.ctl small{font-size:9px;line-height:1}
-.ctl.on{color:var(--grn);border-color:rgba(46,229,157,.5)}
-#startBtn{width:100%;height:54px;border-radius:18px;font-size:17px;font-weight:700;color:#04241a;
-  background:linear-gradient(135deg,#3df0ab,#12b981);box-shadow:0 8px 26px rgba(18,185,129,.35);
-  display:flex;align-items:center;justify-content:center;gap:8px;transition:transform .12s;min-width:0}
-#startBtn:active{transform:scale(.97)}
-#startBtn.stop{background:linear-gradient(135deg,#ff6b7a,#e5324a);color:#fff;box-shadow:0 8px 26px rgba(229,50,74,.35)}
+.cap span{position:absolute;bottom:0;inset-inline:0;background:linear-gradient(transparent,rgba(0,0,0,.78));
+  font-size:10px;padding:8px 0 3px;color:#c9ffe9}
+@keyframes capIn{from{transform:translateX(30px) scale(.75);opacity:0}to{transform:none;opacity:1}}
+#railEmpty{color:var(--dim);font-size:10.5px;text-align:center;line-height:1.7;padding:8px 3px;
+  background:var(--glass);border:1px dashed var(--line);border-radius:15px;backdrop-filter:blur(12px)}
+/* bottom dock */
+#bar{position:absolute;inset-inline:12px;bottom:calc(10px + var(--sab));z-index:30;
+  display:flex;flex-direction:column;gap:8px}
+#presetRow{display:flex;gap:4px;background:var(--glass);border:1px solid var(--line);border-radius:999px;
+  padding:4px;backdrop-filter:blur(18px) saturate(1.4);box-shadow:0 12px 30px rgba(0,0,0,.4)}
+.preset{flex:1;height:34px;border-radius:999px;font-size:13px;font-weight:600;color:var(--dim);
+  transition:color .2s,background .2s,transform .15s}
+.preset:active{transform:scale(.96)}
+.preset.on{color:#04241a;background:linear-gradient(135deg,#3df0ab,#10b981);
+  box-shadow:0 6px 18px rgba(16,185,129,.4)}
+#dock{display:flex;align-items:center;gap:6px;background:var(--glass);border:1px solid var(--line);
+  border-radius:24px;padding:8px;backdrop-filter:blur(20px) saturate(1.5);
+  box-shadow:0 18px 44px rgba(0,0,0,.5)}
+.ctl{flex:1;min-width:0;height:52px;border-radius:17px;display:flex;flex-direction:column;align-items:center;
+  justify-content:center;gap:2px;color:var(--dim);transition:transform .15s,color .15s,background .15s}
+.ctl:active{transform:scale(.9)}
+.ctl svg{width:22px;height:22px}
+.ctl small{font-size:9.5px;line-height:1;white-space:nowrap}
+.ctl.on{color:var(--grn);background:rgba(46,229,157,.12)}
+#startBtn{flex:2.3;min-width:0;height:52px;border-radius:17px;font-size:16px;white-space:nowrap;overflow:hidden;padding:0 4px;font-weight:700;color:#04241a;
+  background:linear-gradient(135deg,#3df0ab,#10b981);box-shadow:0 10px 26px rgba(16,185,129,.42);
+  transition:transform .15s}
+#startBtn:active{transform:scale(.95)}
+#startBtn.stop{background:linear-gradient(135deg,#ff7285,#e5324a);color:#fff;
+  box-shadow:0 10px 26px rgba(229,50,74,.4)}
+/* start screen */
 #startOv{position:absolute;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;
-  gap:13px;padding:22px 20px 26px;justify-content:flex-end;background:linear-gradient(180deg,rgba(5,14,11,.25),rgba(3,7,6,.88) 78%)}
+  gap:14px;padding:calc(20px + var(--sat)) 20px 170px;justify-content:flex-end;text-align:center;
+  background:linear-gradient(180deg,rgba(5,9,18,.18),rgba(4,7,14,.9) 76%)}
 #startOv.hide{display:none}
-.scopeDeco{width:min(62vw,250px);height:min(62vw,250px);margin-bottom:auto;margin-top:6vh;border-radius:50%;position:relative;flex:none;
-  background:repeating-radial-gradient(circle,transparent 0 20px,rgba(46,229,157,.26) 20px 21px);
-  border:1px solid rgba(46,229,157,.45);overflow:hidden}
+.scopeDeco{width:min(64vw,262px);height:min(64vw,262px);margin-bottom:auto;margin-top:5vh;border-radius:50%;
+  position:relative;flex:none;border:1px solid rgba(56,214,245,.4);
+  background:
+    radial-gradient(circle,transparent 0 31%,rgba(56,214,245,.22) 31.5% 32%,transparent 32.5% 63%,rgba(56,214,245,.22) 63.5% 64%,transparent 64.5%),
+    radial-gradient(circle at 50% 50%,rgba(46,229,157,.1),transparent 70%);
+  box-shadow:0 0 70px rgba(56,214,245,.22),inset 0 0 60px rgba(46,229,157,.1);overflow:hidden}
 .scopeDeco::before{content:"";position:absolute;inset:0;border-radius:50%;
-  background:conic-gradient(from 0deg,rgba(46,229,157,.5),transparent 70deg);animation:sweep 3.2s linear infinite}
+  background:conic-gradient(from 0deg,rgba(46,229,157,.55),rgba(56,214,245,.12) 55deg,transparent 85deg);
+  animation:sweep 3.4s linear infinite}
+.scopeDeco::after{content:"";position:absolute;left:50%;top:50%;width:9px;height:9px;border-radius:50%;
+  background:var(--grn);transform:translate(-50%,-50%);box-shadow:0 0 16px var(--grn)}
 @keyframes sweep{to{transform:rotate(360deg)}}
-#startOv h1{margin:0;font-size:26px;font-weight:800}
-#startOv p{margin:0;color:var(--dim);font-size:14px;text-align:center;line-height:1.8;max-width:340px}
-.modeBtns{display:flex;gap:12px;width:100%;max-width:420px}
-.modeBtn{flex:1;border-radius:20px;padding:18px 10px 15px;background:var(--panel2);border:1px solid var(--line);
-  display:flex;flex-direction:column;align-items:center;gap:7px;transition:transform .12s}
-.modeBtn:active{transform:scale(.96)}
-.modeBtn svg{width:34px;height:34px;color:var(--grn)}
-.modeBtn b{font-size:16px}
-.modeBtn span{font-size:11.5px;color:var(--dim);line-height:1.6;text-align:center}
-#startErr{color:#ffb3ba;font-size:13px;text-align:center;line-height:1.7;display:none;max-width:360px}
-.sheet{position:fixed;inset-inline:0;bottom:0;z-index:50;background:var(--panel2);backdrop-filter:blur(22px);
-  border-top:1px solid var(--line);border-radius:24px 24px 0 0;padding:10px 18px calc(18px + var(--sab));
-  transform:translateY(105%);transition:transform .32s cubic-bezier(.3,1,.3,1);max-height:82dvh;overflow-y:auto}
+#startOv h1{margin:0;font-size:31px;font-weight:700;letter-spacing:-.5px}
+#startOv p{margin:0;color:var(--dim);font-size:14.5px;line-height:1.85;max-width:350px}
+.modeBtns{display:flex;gap:12px;width:100%;max-width:440px}
+.modeBtn{flex:1;border-radius:24px;padding:20px 12px 16px;background:var(--glass2);
+  border:1px solid var(--line2);display:flex;flex-direction:column;align-items:center;gap:8px;
+  backdrop-filter:blur(18px);box-shadow:0 18px 40px rgba(0,0,0,.45);
+  transition:transform .18s var(--spring),border-color .18s}
+.modeBtn:active{transform:scale(.95)}
+.modeBtn svg{width:38px;height:38px;color:var(--cyan)}
+.modeBtn b{font-size:16.5px}
+.modeBtn span{font-size:11.5px;color:var(--dim);line-height:1.65}
+#startErr{color:#ffb3ba;font-size:13px;line-height:1.7;display:none;max-width:360px}
+.ver{color:var(--dim);font-size:11.5px;text-align:center}
+.ver b{color:var(--cyan)}
+/* target card */
+#targetCard{position:absolute;bottom:158px;inset-inline-start:12px;z-index:24;width:min(348px,calc(100% - 96px));
+  background:var(--glass2);border:1px solid var(--line2);border-radius:22px;padding:12px;
+  backdrop-filter:blur(22px) saturate(1.5);box-shadow:0 22px 50px rgba(0,0,0,.55);
+  display:none;animation:cardIn .4s var(--spring)}
+#targetCard.open{display:block}
+@keyframes cardIn{from{transform:translateY(22px) scale(.96);opacity:0}to{transform:none;opacity:1}}
+#targetCard .head{display:flex;gap:11px;align-items:center}
+#tcImg{width:64px;height:64px;border-radius:15px;object-fit:cover;border:1px solid var(--line2);flex:none;background:#000}
+#targetCard .ttl{flex:1;min-width:0}
+#targetCard .ttl b{font-size:17px}
+#targetCard .ttl div{color:var(--dim);font-size:12.5px;line-height:1.7}
+#tcClose{width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.08);font-size:16px;flex:none}
+.tcGrid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px;margin-top:11px}
+.tcGrid .c{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.06);
+  border-radius:13px;padding:8px 4px;text-align:center}
+.tcGrid .v{font-size:14.5px;font-weight:700;color:var(--cyan)}
+.tcGrid .k{font-size:10.5px;color:var(--dim);margin-top:2px;line-height:1.5}
+#tcMap{width:100%;height:74px;margin-top:9px;border-radius:13px;background:rgba(6,12,22,.7);
+  border:1px solid rgba(255,255,255,.06)}
+/* sheets */
+.sheet{position:fixed;inset-inline:0;bottom:0;z-index:50;background:var(--glass2);
+  backdrop-filter:blur(26px) saturate(1.5);border-top:1px solid var(--line2);
+  border-radius:28px 28px 0 0;padding:10px 18px calc(20px + var(--sab));
+  transform:translateY(106%);transition:transform .42s var(--spring);
+  max-height:84dvh;overflow-y:auto;box-shadow:0 -18px 60px rgba(0,0,0,.55)}
 .sheet.open{transform:none}
-.sheet .grip{width:42px;height:4px;border-radius:2px;background:rgba(255,255,255,.22);margin:2px auto 12px}
-.sheet h2{margin:0 0 4px;font-size:18px}
-.sheet .sub{color:var(--dim);font-size:12.5px;line-height:1.7;margin-bottom:12px}
-.row{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid rgba(255,255,255,.06)}
+.sheet .grip{width:44px;height:5px;border-radius:3px;background:rgba(255,255,255,.24);margin:2px auto 14px}
+.sheet h2{margin:0 0 4px;font-size:20px;font-weight:700}
+.sheet .sub{color:var(--dim);font-size:12.5px;line-height:1.75;margin-bottom:12px}
+.sheet h3{margin:18px 0 8px;font-size:14.5px;color:var(--cyan)}
+.row{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid rgba(255,255,255,.06)}
 .row .tx{flex:1;min-width:0}
 .row .tx b{display:block;font-size:14.5px;font-weight:600}
-.row .tx span{font-size:12px;color:var(--dim);line-height:1.6}
-.tgl{width:52px;height:31px;flex:none;border-radius:999px;background:rgba(255,255,255,.14);position:relative;transition:background .2s}
-.tgl::after{content:"";position:absolute;top:3px;inset-inline-start:3px;width:25px;height:25px;border-radius:50%;
-  background:#fff;transition:transform .2s cubic-bezier(.3,1.3,.4,1)}
+.row .tx span{font-size:12px;color:var(--dim);line-height:1.65}
+.tgl{width:52px;height:31px;flex:none;border-radius:999px;background:rgba(255,255,255,.14);
+  position:relative;transition:background .22s}
+.tgl::after{content:"";position:absolute;top:3px;inset-inline-start:3px;width:25px;height:25px;
+  border-radius:50%;background:#fff;transition:transform .25s var(--spring);box-shadow:0 2px 8px rgba(0,0,0,.35)}
 .tgl.on{background:var(--grn2)}
 .tgl.on::after{transform:translateX(-21px)}
-input[type=range]{width:140px;accent-color:var(--grn2);flex:none}
-.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin:6px 0 12px}
-.stat{background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.06);border-radius:15px;padding:11px 6px;text-align:center}
-.stat .v{font-size:20px;font-weight:700;color:var(--grn)}
-.stat .k{font-size:11px;color:var(--dim);margin-top:2px}
-.wideBtn{width:100%;height:50px;border-radius:15px;background:rgba(46,229,157,.13);border:1px solid rgba(46,229,157,.4);
-  color:var(--grn);font-weight:700;font-size:15px;margin-top:12px}
-#scrim{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:40;opacity:0;pointer-events:none;transition:opacity .25s}
+input[type=range]{width:132px;accent-color:var(--grn2);flex:none}
+.seg{display:flex;gap:4px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.07);
+  border-radius:999px;padding:4px;flex:none}
+.seg button{height:32px;padding:0 14px;border-radius:999px;font-size:12.5px;font-weight:600;color:var(--dim);
+  transition:color .2s,background .2s}
+.seg button.on{color:#04241a;background:linear-gradient(135deg,#3df0ab,#10b981)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin:6px 0 4px}
+.stat{background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.06);border-radius:17px;
+  padding:12px 6px;text-align:center}
+.stat .v{font-size:21px;font-weight:700;color:var(--grn)}
+.stat .k{font-size:11px;color:var(--dim);margin-top:3px;line-height:1.5}
+#chart{display:flex;align-items:flex-end;gap:5px;height:86px;padding:10px 4px 0;
+  background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.05);border-radius:16px}
+#chart .barWrap{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;height:100%;justify-content:flex-end}
+#chart .bar{width:100%;max-width:26px;border-radius:6px 6px 2px 2px;min-height:3px;
+  background:linear-gradient(180deg,var(--cyan),var(--grn2))}
+#chart .bl{font-size:9.5px;color:var(--dim)}
+.wideBtn{width:100%;height:52px;border-radius:17px;background:rgba(46,229,157,.13);
+  border:1px solid rgba(46,229,157,.42);color:var(--grn);font-weight:700;font-size:15px;margin-top:12px}
+#scrim{position:fixed;inset:0;background:rgba(2,4,9,.55);backdrop-filter:blur(3px);z-index:40;
+  opacity:0;pointer-events:none;transition:opacity .28s}
 #scrim.open{opacity:1;pointer-events:auto}
-.note{font-size:12px;color:var(--dim);line-height:1.9;background:rgba(255,255,255,.04);border-radius:13px;padding:11px 13px;margin-top:12px}
-#capList{display:flex;flex-direction:column;gap:8px}
-.capRow{display:flex;gap:11px;align-items:center;background:rgba(255,255,255,.045);border-radius:14px;padding:8px;text-align:start;width:100%}
-.capRow img{width:56px;height:44px;object-fit:cover;border-radius:9px;flex:none}
-.capRow .tx{flex:1;font-size:12.5px;line-height:1.7;color:var(--dim)}
-.capRow .tx b{color:var(--txt)}
-#viewer{position:fixed;inset:0;z-index:60;background:rgba(2,5,4,.94);display:none;flex-direction:column;
+.note{font-size:12px;color:var(--dim);line-height:1.9;background:rgba(255,255,255,.04);
+  border-radius:15px;padding:12px 14px;margin-top:14px}
+#capList,#evList{display:flex;flex-direction:column;gap:8px}
+.capRow,.evRow{display:flex;gap:11px;align-items:center;background:rgba(255,255,255,.045);
+  border:1px solid rgba(255,255,255,.05);border-radius:16px;padding:8px;text-align:start;width:100%}
+.capRow img,.evRow img{width:56px;height:44px;object-fit:cover;border-radius:11px;flex:none;background:#000}
+.evRow .ic{width:44px;height:44px;border-radius:13px;flex:none;display:flex;align-items:center;
+  justify-content:center;background:rgba(56,214,245,.12);color:var(--cyan)}
+.evRow .ic svg{width:21px;height:21px}
+.capRow .tx,.evRow .tx{flex:1;font-size:12.5px;line-height:1.7;color:var(--dim);min-width:0}
+.capRow .tx b,.evRow .tx b{color:var(--txt)}
+#viewer{position:fixed;inset:0;z-index:60;background:rgba(2,5,10,.95);display:none;flex-direction:column;
   align-items:center;justify-content:center;gap:14px;padding:20px}
 #viewer.open{display:flex}
-#viewer img,#viewer video{max-width:100%;max-height:66dvh;border-radius:16px;border:1px solid var(--line)}
+#viewer img,#viewer video{max-width:100%;max-height:62dvh;border-radius:18px;border:1px solid var(--line2)}
 #viewer .meta{color:var(--dim);font-size:13px;text-align:center;line-height:1.9}
 #viewer .meta b{color:var(--txt)}
-#toast{position:absolute;bottom:14px;left:50%;transform:translate(-50%,16px);z-index:25;
-  background:var(--panel2);border:1px solid rgba(46,229,157,.45);color:var(--txt);
-  border-radius:999px;padding:8px 16px;font-size:13px;font-weight:600;white-space:nowrap;
-  opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;max-width:92%}
+#viewer .btns{display:flex;gap:10px;width:100%;max-width:420px}
+#viewer .btns .wideBtn{margin-top:0}
+#toast{position:absolute;bottom:158px;left:50%;transform:translate(-50%,16px);z-index:26;
+  background:var(--glass2);border:1px solid rgba(46,229,157,.5);color:var(--txt);
+  border-radius:999px;padding:9px 18px;font-size:13px;font-weight:600;white-space:nowrap;
+  opacity:0;pointer-events:none;transition:opacity .25s,transform .3s var(--spring);max-width:92%;
+  backdrop-filter:blur(16px);box-shadow:0 14px 34px rgba(0,0,0,.5)}
 #toast.show{opacity:1;transform:translate(-50%,0)}
-#gatePill{position:absolute;top:44px;inset-inline-start:10px;z-index:6;display:none;
-  background:rgba(46,30,2,.9);border:1px solid var(--amb);color:var(--amb);
-  border-radius:999px;padding:6px 13px;font-size:12.5px;font-weight:700}
+#gatePill{position:absolute;top:calc(62px + var(--sat));inset-inline-start:12px;z-index:6;display:none;
+  background:rgba(46,30,2,.92);border:1px solid var(--amb);color:var(--amb);
+  border-radius:999px;padding:7px 14px;font-size:12.5px;font-weight:700;backdrop-filter:blur(12px)}
 #gatePill.show{display:block}
 #retryOv{position:absolute;inset:0;z-index:22;display:none;flex-direction:column;align-items:center;
-  justify-content:center;gap:14px;padding:24px;text-align:center;background:rgba(3,7,6,.86)}
+  justify-content:center;gap:14px;padding:24px;text-align:center;background:rgba(3,6,12,.88)}
 #retryOv.show{display:flex}
 #retryOv p{margin:0;color:var(--txt);font-size:15px;line-height:1.9;max-width:340px}
-#retryBtn{height:52px;padding:0 34px;border-radius:16px;font-size:16px;font-weight:700;color:#04241a;
-  background:linear-gradient(135deg,#3df0ab,#12b981)}
-.ver{color:var(--dim);font-size:11.5px;text-align:center;margin-top:14px}
-body.stealth #topbar,body.stealth #bar,body.stealth #rail{opacity:.14}
+#retryBtn{height:54px;padding:0 36px;border-radius:18px;font-size:16px;font-weight:700;color:#04241a;
+  background:linear-gradient(135deg,#3df0ab,#10b981)}
+body:not(.running) #rail,body:not(.running) #pip{display:none}
+body.stealth #topbar,body.stealth #bar,body.stealth #rail{opacity:.13}
 body.stealth #stage{filter:brightness(.55)}
 @media (min-width:820px){
-  #stageWrap{padding:0 18px}#rail{width:92px}.cap img{height:78px}
-  #pip{width:168px;height:168px}body.mode-radar #cam{width:168px;height:224px}
-  .sheet{inset-inline:auto;inset-inline-end:18px;width:420px;border-radius:24px;bottom:18px}
+  #rail{width:94px}.cap img{height:80px}
+  #pip{width:168px;height:168px;bottom:170px}
+  body.mode-radar #cam{width:168px;height:224px;bottom:170px}
+  #bar{inset-inline:auto;left:50%;transform:translateX(-50%);width:640px}
+  .sheet{inset-inline:auto;inset-inline-end:18px;width:430px;border-radius:28px;bottom:18px}
+  #targetCard{bottom:170px}
 }
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01s!important;transition-duration:.01s!important}}
 </style>
 </head>
 <body>
 <div id="app">
+  <div id="stage">
+    <video id="cam" autoplay playsinline muted></video>
+    <canvas id="scopeMain"></canvas>
+    <canvas id="overlay"></canvas>
+    <div id="pip" role="button" aria-label="تكبير الرادار"><canvas id="scopePip" width="336" height="336"></canvas></div>
+    <div id="gatePill">متوقف مؤقتاً — دوران سريع</div>
+    <div id="toast" role="status"></div>
+    <div id="targetCard">
+      <div class="head">
+        <img id="tcImg" alt="صورة الهدف">
+        <div class="ttl"><b id="tcTitle">T-00</b><div id="tcSub"></div></div>
+        <button id="tcClose" aria-label="إغلاق">✕</button>
+      </div>
+      <div class="tcGrid">
+        <div class="c"><div class="v" id="tcState">—</div><div class="k">الحالة</div></div>
+        <div class="c"><div class="v" id="tcSpeed">—</div><div class="k">سرعة نسبية (تقدير)</div></div>
+        <div class="c"><div class="v" id="tcHead">—</div><div class="k">الاتجاه</div></div>
+        <div class="c"><div class="v" id="tcDwell">—</div><div class="k">مدة البقاء</div></div>
+        <div class="c"><div class="v" id="tcFirst">—</div><div class="k">أول ظهور</div></div>
+        <div class="c"><div class="v" id="tcLast">—</div><div class="k">آخر رصد</div></div>
+      </div>
+      <canvas id="tcMap" width="640" height="148"></canvas>
+    </div>
+    <div id="retryOv">
+      <p id="retryMsg">توقّف بث الكاميرا ولم تنجح إعادة تشغيله تلقائياً.</p>
+      <button id="retryBtn">إعادة تشغيل الكاميرا</button>
+    </div>
+    <div id="alertFlash"></div>
+    <div id="startOv">
+      <div class="scopeDeco"></div>
+      <h1>رادار الكاميرا</h1>
+      <p>يرصد الأجسام المتحركة فعلياً أمام الكاميرا: المتحرك يُلتقط ويُنبَّه بصوت عالٍ، والثابت يُراقَب بصمت حتى يتحرك.</p>
+      <div class="modeBtns">
+        <button class="modeBtn" id="startRadar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><path d="M12 12 18.5 5.5"/></svg>
+          <b>البدء عبر الرادار</b><span>حرّك الهاتف لمسح الاتجاهات، والرادار يعرض الأهداف واتجاهها الحقيقي</span>
+        </button>
+        <button class="modeBtn" id="startCam">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2.5" y="6" width="13" height="12" rx="3"/><path d="M15.5 10.5 21.5 7v10l-6-3.5"/></svg>
+          <b>البدء عبر الكاميرا</b><span>بث حي ملء الشاشة مع مربعات تتبع وبطاقة لكل هدف</span>
+        </button>
+      </div>
+      <div id="startErr"></div>
+      <div class="ver">الإصدار <b>3.0</b></div>
+    </div>
+  </div>
+
   <div id="topbar">
     <span class="pill"><span class="dot" id="liveDot"></span><b id="stateTx">متوقف</b></span>
     <span class="pill">أهداف <b id="trkN">0</b></span>
     <span class="pill" id="fpsPill" hidden>تحليل <b id="fpsN">–</b>/ث</span>
+    <span class="pill" id="hdgPill" hidden>اتجاه <b id="hdgN">—</b></span>
     <span class="sp"></span>
     <span id="clock"></span>
   </div>
 
-  <div id="stageWrap">
-    <div id="stage">
-      <video id="cam" autoplay playsinline muted></video>
-      <canvas id="scopeMain"></canvas>
-      <canvas id="overlay"></canvas>
-      <div id="pip" role="button" aria-label="تكبير الرادار"><canvas id="scopePip" width="336" height="336"></canvas></div>
-      <div id="hud"></div>
-      <div id="gatePill">متوقف مؤقتاً — دوران سريع</div>
-      <div id="toast" role="status"></div>
-      <div id="retryOv">
-        <p id="retryMsg">توقّف بث الكاميرا ولم تنجح إعادة تشغيله تلقائياً.</p>
-        <button id="retryBtn">إعادة تشغيل الكاميرا</button>
-      </div>
-      <div id="alertFlash"></div>
-      <div id="trackInfo"></div>
-      <div id="startOv">
-        <div class="scopeDeco"></div>
-        <h1>رادار الكاميرا</h1>
-        <p>يرصد الأجسام المتحركة فعلياً أمام الكاميرا: المتحرك يُلتقط ويُنبَّه بصوت عالٍ، والثابت يُراقَب بصمت حتى يتحرك.</p>
-        <div class="modeBtns">
-          <button class="modeBtn" id="startRadar">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><path d="M12 12 18.5 5.5"/></svg>
-            <b>البدء عبر الرادار</b><span>حرّك الهاتف لمسح الاتجاهات، والرادار يعرض الأهداف واتجاهها</span>
-          </button>
-          <button class="modeBtn" id="startCam">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="2.5" y="6" width="13" height="12" rx="3"/><path d="M15.5 10.5 21.5 7v10l-6-3.5"/></svg>
-            <b>البدء عبر الكاميرا</b><span>بث حي ملء الشاشة مع مربعات التتبع على الأجسام</span>
-          </button>
-        </div>
-        <div id="startErr"></div>
-        <div class="ver">الإصدار 2.1</div>
-      </div>
-    </div>
-
-    <div id="rail">
-      <div id="railHead"><div class="n" id="capN">0</div><div class="t">الالتقاطات</div></div>
-      <div id="caps"><div id="railEmpty">لا التقاطات بعد — تظهر هنا صور الأجسام المتحركة</div></div>
-    </div>
+  <div id="rail">
+    <div id="railHead"><div class="n" id="capN">0</div><div class="t">الالتقاطات</div></div>
+    <div id="caps"><div id="railEmpty">لا التقاطات بعد — تظهر هنا صور الأجسام المتحركة</div></div>
   </div>
 
   <div id="bar">
-    <button id="startBtn">بدء الرصد</button>
-    <div id="ctlRow">
-    <button class="ctl" id="modeBtn" aria-label="تبديل العرض">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="M12 12 17 7"/></svg><small>رادار</small>
-    </button>
-    <button class="ctl on" id="soundBtn" aria-label="الصوت">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor" stroke="none"/><path d="M16 9.5a4 4 0 0 1 0 5M18.5 7a7.5 7.5 0 0 1 0 10"/></svg><small>الصوت</small>
-    </button>
-    <button class="ctl" id="flipBtn" aria-label="قلب الكاميرا">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 8a8 8 0 0 1 14-3l2 2M20 16a8 8 0 0 1-14 3l-2-2"/><path d="M20 3v4h-4M4 21v-4h4"/></svg><small>قلب</small>
-    </button>
-    <button class="ctl" id="torchBtn" aria-label="الكشاف">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 3h6l-1 5H10L9 3zM10 8h4v13h-4z"/></svg><small>كشاف</small>
-    </button>
-    <button class="ctl" id="fsBtn" aria-label="ملء الشاشة">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><small>ملء الشاشة</small>
-    </button>
-    <button class="ctl" id="reportBtn" aria-label="التقرير">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 20V10M12 20V4M19 20v-8"/></svg><small>تقرير</small>
-    </button>
-    <button class="ctl" id="setBtn" aria-label="الإعدادات">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.2"/><circle cx="10" cy="17" r="2.2"/></svg><small>إعدادات</small>
-    </button>
+    <div id="presetRow" role="group" aria-label="وضع التشغيل">
+      <button class="preset on" data-preset="monitor">مراقبة</button>
+      <button class="preset" data-preset="alert">تنبيه فقط</button>
+      <button class="preset" data-preset="silent">صامت</button>
+    </div>
+    <div id="dock">
+      <button id="startBtn">بدء</button>
+      <button class="ctl" id="modeBtn" aria-label="تبديل العرض">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="M12 12 17 7"/></svg><small>رادار</small>
+      </button>
+      <button class="ctl on" id="soundBtn" aria-label="الصوت">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor" stroke="none"/><path d="M16 9.5a4 4 0 0 1 0 5M18.5 7a7.5 7.5 0 0 1 0 10"/></svg><small>الصوت</small>
+      </button>
+      <button class="ctl" id="flipBtn" aria-label="قلب الكاميرا">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 8a8 8 0 0 1 14-3l2 2M20 16a8 8 0 0 1-14 3l-2-2"/><path d="M20 3v4h-4M4 21v-4h4"/></svg><small>قلب</small>
+      </button>
+      <button class="ctl" id="torchBtn" aria-label="الكشاف">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 3h6l-1 5H10L9 3zM10 8h4v13h-4z"/></svg><small>كشاف</small>
+      </button>
+      <button class="ctl" id="evBtn" aria-label="الخط الزمني">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg><small>الأحداث</small>
+      </button>
+      <button class="ctl" id="reportBtn" aria-label="التقرير">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 20V10M12 20V4M19 20v-8"/></svg><small>تقرير</small>
+      </button>
+      <button class="ctl" id="setBtn" aria-label="الإعدادات">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.2"/><circle cx="10" cy="17" r="2.2"/></svg><small>إعدادات</small>
+      </button>
     </div>
   </div>
 </div>
@@ -241,14 +346,22 @@ body.stealth #stage{filter:brightness(.55)}
 <section class="sheet" id="setSheet" aria-label="الإعدادات">
   <div class="grip"></div>
   <h2>الإعدادات</h2>
-  <div class="sub">كلها اختيارية — الافتراضي مضبوط للرصد السريع الخفيف.</div>
+  <div class="sub">الافتراضي مضبوط للرصد السريع الخفيف — عدّل ما تحتاجه فقط.</div>
+  <div class="row"><div class="tx"><b>فلتر التنبيه</b><span id="filterNote">«إنسان فقط» يكتم التنبيه عن الأجسام المصنَّفة بثقة أنها ليست إنساناً</span></div>
+    <div class="seg" id="filterSeg">
+      <button class="on" data-f="all">الكل</button><button data-f="person">إنسان فقط</button>
+    </div></div>
+  <div class="row"><div class="tx"><b>معايرة حساسية تلقائية</b><span>تقيس ضوضاء المشهد عند البدء وتضبط الحساسية — تحريك المنزلق يلغيها</span></div>
+    <button class="tgl on" id="autoCalTgl" aria-label="معايرة تلقائية"></button></div>
   <div class="row"><div class="tx"><b>حساسية الحركة</b><span>أعلى = التقاط حركات أصغر</span></div>
     <input type="range" id="sens" min="1" max="10" value="5" aria-label="حساسية الحركة"></div>
+  <div class="row"><div class="tx"><b>تعزيز الإضاءة المنخفضة</b><span>رفع سطوع المعاينة والتحليل فعلياً للمشاهد المظلمة</span></div>
+    <button class="tgl" id="lowTgl" aria-label="تعزيز الإضاءة"></button></div>
   <div class="row"><div class="tx"><b>تنبيه السماء</b><span>صوت عند حركة أعلى المشهد — طائر / طيّارة قريبة</span></div>
     <button class="tgl on" id="zoneSky" aria-label="تنبيه السماء"></button></div>
   <div class="row"><div class="tx"><b>تنبيه الأرض</b><span>صوت عند حركة أسفل المشهد — إنسان / باب</span></div>
     <button class="tgl on" id="zoneGnd" aria-label="تنبيه الأرض"></button></div>
-  <div class="row"><div class="tx"><b>خط المحيط</b><span>خط وسط المشهد: عبور جسم له يلتقط وينبّه</span></div>
+  <div class="row"><div class="tx"><b>خط المحيط</b><span>خط وسط المشهد: عبور جسم متحرك له يلتقط وينبّه</span></div>
     <button class="tgl" id="perimTgl" aria-label="خط المحيط"></button></div>
   <div class="row"><div class="tx"><b>خريطة الحرارة</b><span>تلوين أماكن الحركة المتكررة</span></div>
     <button class="tgl" id="heatTgl" aria-label="خريطة الحرارة"></button></div>
@@ -261,8 +374,16 @@ body.stealth #stage{filter:brightness(.55)}
   <div class="row"><div class="tx"><b>ملء الشاشة</b><span>إخفاء أشرطة المتصفح إن سمح الجهاز</span></div>
     <button class="tgl" id="fsTgl" aria-label="ملء الشاشة"></button></div>
   <div class="row"><div class="tx"><b>حالة نموذج التصنيف</b><span id="modelStateTx">يُحمَّل بعد بدء الرصد — الرصد الحركي يعمل بدونه دائماً</span></div></div>
-  <div class="note">حدود صريحة: الكاميرا ترى فقط ما أمامها — لا رؤية عبر الجدران ولا خلفها. التصنيف (إنسان/طائر…) يأتي من نموذج COCO-SSD يعمل على جهازك ويُحمَّل بعد بدء الرصد حتى لا يبطئ البداية؛ إن لم يثق يظهر «لم يُصنَّف». ثبّت الهاتف أو حرّكه ببطء لرصد أدق.</div>
-  <div class="ver">رادار الكاميرا — الإصدار 2.1</div>
+  <div class="note">أوضاع التشغيل أسفل الشاشة: «مراقبة» التقاط + صوت، «تنبيه فقط» صوت بلا صور، «صامت» صور بلا صوت.
+  حدود صريحة: الكاميرا ترى فقط ما أمامها — لا رؤية عبر الجدران ولا خلفها. التصنيف يأتي من نموذج COCO-SSD على جهازك؛ إن لم يثق يظهر «لم يُصنَّف»، وعندها فلتر «إنسان فقط» لا يكتم التنبيه حتى لا يفوتك جسم مجهول. السرعة والموضع المتوقع تقديرات نسبية من الصورة، لا قياسات مسافة حقيقية.</div>
+  <div class="ver" style="margin-top:14px">رادار الكاميرا — الإصدار <b>3.0</b></div>
+</section>
+
+<section class="sheet" id="evSheet" aria-label="الخط الزمني للأحداث">
+  <div class="grip"></div>
+  <h2>الخط الزمني</h2>
+  <div class="sub">أحداث حقيقية من هذه الجلسة بترتيب حدوثها — اضغط حدثاً له صورة لعرضها.</div>
+  <div id="evList"></div>
 </section>
 
 <section class="sheet" id="repSheet" aria-label="التقرير">
@@ -273,7 +394,13 @@ body.stealth #stage{filter:brightness(.55)}
     <div class="stat"><div class="v" id="stCaps">0</div><div class="k">التقاطات</div></div>
     <div class="stat"><div class="v" id="stTracks">0</div><div class="k">أجسام رُصدت</div></div>
     <div class="stat"><div class="v" id="stDur">0:00</div><div class="k">مدة الجلسة</div></div>
+    <div class="stat"><div class="v" id="stMoves">0</div><div class="k">حركات مؤكدة</div></div>
+    <div class="stat"><div class="v" id="stZone">—</div><div class="k">المنطقة الأنشط</div></div>
+    <div class="stat"><div class="v" id="stEvents">0</div><div class="k">أحداث مسجلة</div></div>
   </div>
+  <h3>النشاط بالدقيقة (حركات مؤكدة)</h3>
+  <div id="chart"></div>
+  <h3>الالتقاطات</h3>
   <div id="capList"></div>
   <button class="wideBtn" id="dlReport">تنزيل التقرير نصياً</button>
 </section>
@@ -282,7 +409,10 @@ body.stealth #stage{filter:brightness(.55)}
   <img id="viewImg" alt="صورة الالتقاط">
   <video id="viewVid" controls playsinline hidden></video>
   <div class="meta" id="viewMeta"></div>
-  <button class="wideBtn" id="viewClose" style="max-width:320px">إغلاق</button>
+  <div class="btns">
+    <button class="wideBtn" id="viewDl">تنزيل الصورة</button>
+    <button class="wideBtn" id="viewClose">إغلاق</button>
+  </div>
 </div>
 
 <script id="core">
@@ -600,8 +730,6 @@ if(typeof module!=="undefined"&&module.exports)module.exports={
 
 <script>
 "use strict";
-/* roundRect is missing on older Safari — its absence used to throw inside the
-   draw step the moment the first body appeared, killing the loop for good. */
 if(window.CanvasRenderingContext2D&&!CanvasRenderingContext2D.prototype.roundRect){
   CanvasRenderingContext2D.prototype.roundRect=function(x,y,w,h,r){
     r=Math.min(r,w/2,h/2);
@@ -612,12 +740,15 @@ var $=function(id){return document.getElementById(id);};
 var cam=$("cam"),stage=$("stage"),ov=$("overlay"),octx=ov.getContext("2d");
 var scopeMain=$("scopeMain"),scopePip=$("scopePip");
 var S={running:false,mode:"cam",facing:"environment",sound:true,stream:null,
-  det:null,AW:144,AH:192,tracks:[],caps:[],sessionStart:0,heading:null,
+  det:null,AW:144,AH:192,tracks:[],caps:[],events:[],sessionStart:0,heading:null,
   zoneSky:true,zoneGnd:true,perim:false,heat:false,flow:false,clip:false,
+  preset:"monitor",alertFilter:"all",autoCal:true,lowLight:false,
   followId:null,lastCapAt:0,model:null,modelLoading:false,lastInfer:0,
   geo:null,torch:false,fps:0,frames:0,fpsAt:0,analysisMs:8,interval:83,
   errStreak:0,lastRecoveryAt:0,sceneResetUntil:0,modelState:"idle",
-  inferBusy:false,inferErrors:0,recorder:null};
+  inferBusy:false,inferErrors:0,recorder:null,
+  zoneMoves:{sky:0,gnd:0},minuteMoves:{},prevStates:{},loiterSeen:{},
+  calib:{active:false,n:0,sum:0,prev:null},lastBlips:[],viewCap:null};
 var watchdog=createWatchdog(2000);
 var rotGate=createRotationGate({fast:90,slow:45,staleMs:900});
 var recovery=createRecovery(3);
@@ -634,17 +765,39 @@ function setModelState(st,msg){
 var LABELS={person:"إنسان",bird:"طائر",airplane:"طيّارة",car:"سيارة",motorcycle:"دراجة",
   bicycle:"دراجة هوائية",bus:"حافلة",truck:"شاحنة",cat:"قط",dog:"كلب",horse:"حصان",
   door:"باب",chair:"كرسي",bottle:"قارورة",cellphone:"هاتف","cell phone":"هاتف"};
+function tid(t){return "T-"+String(t.id!=null?t.id:t).padStart(2,"0");}
+function labelOf(t){return t.label?(LABELS[t.label]||t.label)+" "+Math.round(t.conf*100)+"%":"لم يُصنَّف";}
 
-/* ---------- clock (1s, cheap) ---------- */
-setInterval(function(){var d=new Date();
-  $("clock").textContent=d.toLocaleTimeString("ar",{hour:"2-digit",minute:"2-digit"});},1000);
+/* ---------- events timeline (real session events only) ---------- */
+function pushEvent(type,t,text,cap){
+  pushCapped(S.events,{type:type,tid:t?t.id:null,at:Date.now(),text:text,cap:cap||null,
+    label:t?t.label:null},120,null);
+}
+function trackTransitions(){
+  var now=performance.now(),seen={};
+  S.tracks.forEach(function(t){
+    seen[t.id]=1;
+    var prev=S.prevStates[t.id];
+    if(prev==null){pushEvent("entered",t,"ظهر جسم جديد تحت المراقبة");}
+    else if(prev==="moving"&&t.state==="watch"){pushEvent("stopped",t,"توقف عن الحركة — عاد للمراقبة الصامتة");}
+    if(t.state==="watch"&&now-t.watchSince>20000&&!S.loiterSeen[t.id]){
+      S.loiterSeen[t.id]=1;pushEvent("loiter",t,"بقاء ثابت طويل (أكثر من ٢٠ ثانية)");}
+    S.prevStates[t.id]=t.state;
+  });
+  Object.keys(S.prevStates).forEach(function(id){
+    if(!seen[id]){delete S.prevStates[id];delete S.loiterSeen[id];}});
+}
+
+/* ---------- clock ---------- */
+function tickClock(){$("clock").textContent=new Date().toLocaleTimeString("ar",{hour:"2-digit",minute:"2-digit"});}
+tickClock();setInterval(tickClock,1000);
 
 /* ---------- audio: loud, once per episode ---------- */
 var AC=null;
 function audio(){ if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)();}catch(e){}}
   if(AC&&AC.state==="suspended")AC.resume(); return AC; }
 function alarm(zone){
-  if(!S.sound)return;
+  if(!S.sound||S.preset==="silent")return;
   runGuarded(function(){alarmInner(zone);});
 }
 function alarmInner(zone){
@@ -682,13 +835,10 @@ function startStream(){
     });
   });
 }
-/* ---------- stream health: dead/muted track or stalled video -> re-acquire ---------- */
 function attachTrackHealth(st){
   st.getVideoTracks().forEach(function(tr){
     tr.onended=function(){ if(S.running&&S.stream===st)reacquireStream("انتهى بث الكاميرا"); };
     tr.onmute=function(){
-      /* mute can be a brief interruption (call, another app): give it a
-         moment, re-acquire only if it stays muted/ended */
       setTimeout(function(){
         if(S.running&&S.stream===st&&(tr.muted||tr.readyState==="ended"))
           reacquireStream("توقّف بث الكاميرا");
@@ -700,7 +850,6 @@ function attachTrackHealth(st){
 var lastVideoTime=-1,lastVideoAdvanceAt=0,lastPlayTryAt=0;
 cam.addEventListener("ended",function(){ if(S.running)reacquireStream("انتهى بث الكاميرا"); });
 cam.addEventListener("pause",function(){
-  /* iOS pauses video on interruptions; while running, try to resume */
   if(!S.running||document.hidden)return;
   var now=performance.now();
   if(now-lastPlayTryAt<1500)return; lastPlayTryAt=now;
@@ -715,7 +864,7 @@ function reacquireStream(reason){
     if(S.det&&(S.det.W!==S.AW||S.det.H!==S.AH))
       S.det=createDetector({w:S.AW,h:S.AH,sensitivity:+$("sens").value});
     else if(S.det)S.det.reset();
-    S.tracks=[];S.errStreak=0;
+    S.tracks=[];S.prevStates={};S.errStreak=0;
     lastVideoTime=-1;lastVideoAdvanceAt=performance.now();
     recovery.success();
     $("retryOv").classList.remove("show");
@@ -750,9 +899,31 @@ function grabGray(){
   if(ana.width!==S.AW){ana.width=S.AW;ana.height=S.AH;gray=new Uint8Array(S.AW*S.AH);}
   actx.drawImage(cam,0,0,S.AW,S.AH);
   var d=actx.getImageData(0,0,S.AW,S.AH).data;
-  for(var i=0,p=0;i<gray.length;i++,p+=4)
-    gray[i]=(d[p]*0.299+d[p+1]*0.587+d[p+2]*0.114)|0;
+  var gain=S.lowLight?1.4:1;
+  for(var i=0,p=0;i<gray.length;i++,p+=4){
+    var v=(d[p]*0.299+d[p+1]*0.587+d[p+2]*0.114)*gain;
+    gray[i]=v>255?255:v|0;
+  }
   return gray;
+}
+/* auto sensitivity calibration from measured scene noise */
+function calibrateStep(g){
+  var c=S.calib;
+  if(!c.active)return;
+  if(c.prev&&c.prev.length===g.length){
+    var s=0,n=0;
+    for(var i=0;i<g.length;i+=7){s+=Math.abs(g[i]-c.prev[i]);n++;}
+    c.sum+=s/n;c.n++;
+  }
+  c.prev=g.slice();
+  if(c.n>=16){
+    c.active=false;
+    var noise=c.sum/c.n;
+    var sens=noise<1.6?7:noise<3?6:noise<5.5?5:noise<10?4:3;
+    $("sens").value=sens;
+    if(S.det)S.det.setSensitivity(sens);
+    showToast("عُيّرت الحساسية تلقائياً: "+sens+" (ضوضاء المشهد "+noise.toFixed(1)+")",3400);
+  }
 }
 
 /* ---------- heat / flow (off by default, zero cost when off) ---------- */
@@ -781,7 +952,7 @@ function updateHeatFlow(g){
   if(S.heat||S.flow)prevGray=g.slice(); else prevGray=null;
 }
 
-/* ---------- cover-fit mapping: analysis px -> stage px ---------- */
+/* ---------- cover-fit mapping ---------- */
 function viewMap(){
   var sw=stage.clientWidth,sh=stage.clientHeight;
   var vw=cam.videoWidth||S.AW,vh=cam.videoHeight||S.AH;
@@ -790,8 +961,14 @@ function viewMap(){
   return {x:function(ax){return ox+ax/S.AW*dw;},y:function(ay){return oy+ay/S.AH*dh;},
           sx:dw/S.AW,sy:dh/S.AH,sw:sw,sh:sh};
 }
+function bearingOf(t){
+  if(S.heading==null)return null;
+  return Math.round((S.heading+(t.cx/S.AW-0.5)*62+360)%360);
+}
+var DIRS=["شمال","شمال شرق","شرق","جنوب شرق","جنوب","جنوب غرب","غرب","شمال غرب"];
+function dirName(deg){return DIRS[Math.round(deg/45)%8];}
 
-/* ---------- overlay draw (canvas only) ---------- */
+/* ---------- overlay draw ---------- */
 function drawOverlay(){
   var dpr=Math.min(2,window.devicePixelRatio||1);
   var sw=stage.clientWidth,sh=stage.clientHeight;
@@ -809,18 +986,17 @@ function drawOverlay(){
     }
   }
   if(S.perim){
-    octx.strokeStyle="rgba(56,214,245,.85)";octx.lineWidth=2;octx.setLineDash([9,7]);
+    octx.strokeStyle="rgba(56,214,245,.9)";octx.lineWidth=2;octx.setLineDash([9,7]);
     octx.beginPath();octx.moveTo(m.x(S.AW/2),0);octx.lineTo(m.x(S.AW/2),sh);octx.stroke();
     octx.setLineDash([]);
     octx.fillStyle="rgba(56,214,245,.95)";octx.font="600 12px sans-serif";
-    octx.fillText("خط المحيط",m.x(S.AW/2)+8,22);
+    octx.fillText("خط المحيط",m.x(S.AW/2)+8,86);
   }
-  /* zone labels */
   octx.font="600 11.5px sans-serif";
-  octx.fillStyle=S.zoneSky?"rgba(46,229,157,.9)":"rgba(150,170,160,.55)";
-  octx.fillText("سماء"+(S.zoneSky?" — تنبيه مفعّل":""),12,22);
-  octx.fillStyle=S.zoneGnd?"rgba(46,229,157,.9)":"rgba(150,170,160,.55)";
-  octx.fillText("أرض"+(S.zoneGnd?" — تنبيه مفعّل":""),12,sh-14);
+  octx.fillStyle=S.zoneSky?"rgba(46,229,157,.92)":"rgba(150,170,160,.55)";
+  octx.fillText("سماء"+(S.zoneSky?" — تنبيه مفعّل":""),12,86);
+  octx.fillStyle=S.zoneGnd?"rgba(46,229,157,.92)":"rgba(150,170,160,.55)";
+  octx.fillText("أرض"+(S.zoneGnd?" — تنبيه مفعّل":""),12,sh-158);
   if(S.flow){
     octx.strokeStyle="rgba(56,214,245,.9)";octx.lineWidth=2;
     flowVecs.forEach(function(v){
@@ -833,31 +1009,45 @@ function drawOverlay(){
     var moving=t.state==="moving";
     var col=moving?"#2ee59d":"#ffb020";
     var loiter=!moving&&now-t.watchSince>20000;
-    /* trail */
     if(t.trail.length>1){octx.strokeStyle=moving?"rgba(46,229,157,.55)":"rgba(255,176,32,.4)";
       octx.lineWidth=2;octx.beginPath();
       t.trail.forEach(function(p,i){var px=m.x(p.x),py=m.y(p.y);
         i?octx.lineTo(px,py):octx.moveTo(px,py);});octx.stroke();}
-    /* corner brackets */
-    var L=Math.min(20,Math.max(9,w*0.28));
-    octx.strokeStyle=col;octx.lineWidth=S.followId===t.id?4:3;
+    if(moving){
+      /* heading arrow + short-horizon predicted position (estimate) */
+      var cxp=m.x(t.cx),cyp=m.y(t.cy);
+      var px2=m.x(t.cx+t.vx*0.6),py2=m.y(t.cy+t.vy*0.6);
+      if(Math.hypot(px2-cxp,py2-cyp)>14){
+        octx.strokeStyle="rgba(56,214,245,.95)";octx.lineWidth=2.4;
+        octx.beginPath();octx.moveTo(cxp,cyp);octx.lineTo(px2,py2);octx.stroke();
+        var ang=Math.atan2(py2-cyp,px2-cxp);
+        octx.beginPath();octx.moveTo(px2,py2);
+        octx.lineTo(px2-10*Math.cos(ang-0.45),py2-10*Math.sin(ang-0.45));
+        octx.moveTo(px2,py2);
+        octx.lineTo(px2-10*Math.cos(ang+0.45),py2-10*Math.sin(ang+0.45));octx.stroke();
+        octx.setLineDash([4,4]);octx.strokeStyle="rgba(56,214,245,.8)";octx.lineWidth=1.6;
+        octx.beginPath();octx.arc(px2,py2,11,0,7);octx.stroke();octx.setLineDash([]);
+        octx.fillStyle="rgba(56,214,245,.95)";octx.font="600 10.5px sans-serif";
+        octx.fillText("متوقع",px2+14,py2+4);
+      }
+    }
+    var L=Math.min(22,Math.max(10,w*0.28));
+    octx.strokeStyle=col;octx.lineWidth=S.followId===t.id?4.5:3;
+    octx.shadowColor=col;octx.shadowBlur=moving?10:0;
     if(!moving)octx.setLineDash([7,5]);
     [[x,y,1,1],[x+w,y,-1,1],[x,y+h,1,-1],[x+w,y+h,-1,-1]].forEach(function(c){
       octx.beginPath();octx.moveTo(c[0]+c[2]*L,c[1]);octx.lineTo(c[0],c[1]);
       octx.lineTo(c[0],c[1]+c[3]*L);octx.stroke();});
-    octx.setLineDash([]);
-    /* label chip */
-    var id="T-"+String(t.id).padStart(2,"0");
-    var name=t.label?(LABELS[t.label]||t.label)+" "+Math.round(t.conf*100)+"%":"لم يُصنَّف";
-    var txt=id+"  "+name+"  ·  "+(moving?"يتحرك":(loiter?"ثابت — بقاء طويل":"مراقبة"));
+    octx.setLineDash([]);octx.shadowBlur=0;
+    var txt=tid(t)+"  "+labelOf(t)+"  ·  "+(moving?"يتحرك":(loiter?"ثابت — بقاء طويل":"مراقبة"));
     octx.font="700 13px sans-serif";
     var tw=octx.measureText(txt).width+16;
-    var ly=Math.max(4,y-30),lx=Math.min(Math.max(4,x),sw-tw-4);
-    octx.fillStyle=moving?"rgba(4,40,27,.88)":"rgba(46,30,2,.88)";
-    octx.beginPath();octx.roundRect(lx,ly,tw,24,8);octx.fill();
+    var ly=Math.max(56,y-30),lx=Math.min(Math.max(4,x),sw-tw-4);
+    octx.fillStyle=moving?"rgba(4,40,27,.9)":"rgba(46,30,2,.9)";
+    octx.beginPath();octx.roundRect(lx,ly,tw,25,9);octx.fill();
     octx.strokeStyle=col;octx.lineWidth=1;octx.stroke();
     octx.fillStyle=col;octx.textBaseline="middle";
-    octx.fillText(txt,lx+8,ly+13);octx.textBaseline="alphabetic";
+    octx.fillText(txt,lx+8,ly+13.5);octx.textBaseline="alphabetic";
   });
 }
 
@@ -865,82 +1055,101 @@ function drawOverlay(){
 var sweepA=0;
 function drawScope(cv,big){
   var ctx=cv.getContext("2d");
-  var w=cv.width,h=cv.height,cx=w/2,cy=h/2,R=Math.min(w,h)/2-14;
+  var w=cv.width,h=cv.height,cx=w/2,cy=h/2,R=Math.min(w,h)/2-(big?46:16);
+  if(big)cy=h*0.46;
   ctx.clearRect(0,0,w,h);
-  ctx.strokeStyle="rgba(46,229,157,.35)";ctx.lineWidth=1.4;
+  /* bearing ticks */
+  ctx.strokeStyle="rgba(148,197,255,.4)";ctx.lineWidth=1.4;
+  for(var i=0;i<36;i++){var a=i*Math.PI/18,len=i%9===0?16:(i%3===0?10:5);
+    ctx.beginPath();
+    ctx.moveTo(cx+Math.cos(a)*(R+4),cy+Math.sin(a)*(R+4));
+    ctx.lineTo(cx+Math.cos(a)*(R+4+len),cy+Math.sin(a)*(R+4+len));ctx.stroke();}
+  ctx.strokeStyle="rgba(56,214,245,.32)";
   [1,0.66,0.33].forEach(function(f){ctx.beginPath();ctx.arc(cx,cy,R*f,0,7);ctx.stroke();});
-  ctx.strokeStyle="rgba(46,229,157,.18)";
-  for(var i=0;i<12;i++){var a=i*Math.PI/6;
-    ctx.beginPath();ctx.moveTo(cx,cy);ctx.lineTo(cx+Math.cos(a)*R,cy+Math.sin(a)*R);ctx.stroke();}
-  /* sweep */
-  var grad=ctx.createConicGradient?null:null;
-  ctx.save();ctx.beginPath();ctx.arc(cx,cy,R,0,7);ctx.clip();
-  for(var s=0;s<36;s++){var a2=sweepA-s*0.022;
-    ctx.strokeStyle="rgba(46,229,157,"+(0.34*(1-s/36))+")";ctx.lineWidth=3;
+  ctx.strokeStyle="rgba(56,214,245,.13)";
+  for(var j=0;j<12;j++){var a2=j*Math.PI/6;
     ctx.beginPath();ctx.moveTo(cx,cy);ctx.lineTo(cx+Math.cos(a2)*R,cy+Math.sin(a2)*R);ctx.stroke();}
+  ctx.save();ctx.beginPath();ctx.arc(cx,cy,R,0,7);ctx.clip();
+  for(var s=0;s<40;s++){var a3=sweepA-s*0.02;
+    ctx.strokeStyle="rgba(46,229,157,"+(0.36*(1-s/40))+")";ctx.lineWidth=3;
+    ctx.beginPath();ctx.moveTo(cx,cy);ctx.lineTo(cx+Math.cos(a3)*R,cy+Math.sin(a3)*R);ctx.stroke();}
   ctx.restore();
-  /* heading wedge: camera FOV ~62deg pointing up (or compass-rotated) */
-  var base=S.heading!=null?(-Math.PI/2):(-Math.PI/2);
+  var base=-Math.PI/2;
   ctx.fillStyle="rgba(56,214,245,.07)";
   ctx.beginPath();ctx.moveTo(cx,cy);
   ctx.arc(cx,cy,R,base-0.54,base+0.54);ctx.closePath();ctx.fill();
-  ctx.fillStyle="#38d6f5";ctx.font="700 "+(big?26:20)+"px sans-serif";ctx.textAlign="center";
-  var dirs=["ش","ش ق","ق","ج ق","ج","ج غ","غ","ش غ"];
-  var hdg=S.heading!=null?dirs[Math.round(S.heading/45)%8]:"—";
-  ctx.fillText(hdg,cx,cy-R+ (big?30:24));
-  if(S.heading!=null){ctx.font="600 "+(big?22:16)+"px sans-serif";
-    ctx.fillText(Math.round(S.heading)+"°",cx,cy+R-8);}
-  ctx.textAlign="start";
-  /* blips */
+  /* cardinal labels rotated by real heading when available */
+  ctx.textAlign="center";ctx.textBaseline="middle";
+  var cards=[["ش",0],["ق",90],["ج",180],["غ",270]];
+  ctx.font="700 "+(big?30:20)+"px sans-serif";
+  cards.forEach(function(c){
+    var rel=S.heading!=null?(c[1]-S.heading):c[1];
+    var ang=base+rel*Math.PI/180;
+    ctx.fillStyle=c[0]==="ش"?"#38d6f5":"rgba(157,176,204,.85)";
+    ctx.fillText(c[0],cx+Math.cos(ang)*(R+(big?34:0)),cy+Math.sin(ang)*(R+(big?34:0)));
+  });
+  if(big&&S.heading!=null){
+    ctx.fillStyle="#eef4ff";ctx.font="700 34px sans-serif";
+    ctx.fillText(Math.round(S.heading)+"° "+dirName(S.heading),cx,cy+R+58);
+  }
+  ctx.textAlign="start";ctx.textBaseline="alphabetic";
+  var now=performance.now();
+  if(big)S.lastBlips=[];
   S.tracks.forEach(function(t){
-    var rel=(t.cx/S.AW-0.5)*1.08;                 /* rad across FOV */
+    var rel=(t.cx/S.AW-0.5)*1.08;
     var sizeFrac=Math.min(1,(t.w*t.h)/(S.AW*S.AH*0.22));
     var r=R*(0.92-0.62*sizeFrac);
-    var a=base+rel, bx=cx+Math.sin(rel)*r*Math.cos(0)+Math.cos(a)*0; /* place by angle */
-    bx=cx+Math.cos(a)*r; var by=cy+Math.sin(a)*r;
+    var a=base+rel,bx=cx+Math.cos(a)*r,by=cy+Math.sin(a)*r;
     var moving=t.state==="moving";
-    ctx.fillStyle=moving?"#2ee59d":"#ffb020";
-    ctx.shadowColor=ctx.fillStyle;ctx.shadowBlur=moving?16:6;
-    ctx.beginPath();ctx.arc(bx,by,big?9:7,0,7);ctx.fill();
+    var col=moving?"#2ee59d":"#ffb020";
+    if(moving){ /* pulse ring */
+      var pr=((now/900)%1)*(big?30:18);
+      ctx.strokeStyle="rgba(46,229,157,"+(0.55*(1-pr/(big?30:18)))+")";ctx.lineWidth=2;
+      ctx.beginPath();ctx.arc(bx,by,(big?10:8)+pr,0,7);ctx.stroke();
+    }
+    ctx.fillStyle=col;ctx.shadowColor=col;ctx.shadowBlur=moving?18:7;
+    ctx.beginPath();ctx.arc(bx,by,big?10:7,0,7);ctx.fill();
     ctx.shadowBlur=0;
     ctx.fillStyle=moving?"#c9ffe9":"#ffe1a8";
-    ctx.font="700 "+(big?22:17)+"px sans-serif";
-    ctx.fillText("T-"+String(t.id).padStart(2,"0"),bx+12,by+6);
+    ctx.font="700 "+(big?24:17)+"px sans-serif";
+    ctx.fillText(tid(t),bx+14,by+7);
     if(moving&&(t.vx||t.vy)){
-      ctx.strokeStyle="#2ee59d";ctx.lineWidth=2.4;ctx.beginPath();
-      ctx.moveTo(bx,by);ctx.lineTo(bx+t.vx*0.5,by+t.vy*0.5);ctx.stroke();}
+      ctx.strokeStyle="#38d6f5";ctx.lineWidth=2.6;ctx.beginPath();
+      ctx.moveTo(bx,by);ctx.lineTo(bx+t.vx*0.45,by+t.vy*0.45);ctx.stroke();}
+    if(big)S.lastBlips.push({id:t.id,x:bx,y:by});
   });
-  ctx.fillStyle="#e8f4ef";ctx.beginPath();ctx.arc(cx,cy,4,0,7);ctx.fill();
+  ctx.fillStyle="#eef4ff";ctx.beginPath();ctx.arc(cx,cy,4.5,0,7);ctx.fill();
+  ctx.strokeStyle="rgba(56,214,245,.6)";ctx.lineWidth=1.6;
+  ctx.beginPath();ctx.arc(cx,cy,10,0,7);ctx.stroke();
 }
 
 /* ---------- captures ---------- */
 var capCanvas=document.createElement("canvas");
 function capture(t,reason){
   var now=Date.now();
-  if(now-S.lastCapAt<700)return; S.lastCapAt=now;
+  if(now-S.lastCapAt<700)return null; S.lastCapAt=now;
   var vw=cam.videoWidth||640,vh=cam.videoHeight||480;
   var sc=Math.min(1,720/vw);
   capCanvas.width=vw*sc;capCanvas.height=vh*sc;
   var c=capCanvas.getContext("2d");
   c.drawImage(cam,0,0,capCanvas.width,capCanvas.height);
-  /* box burned into the photo */
   var bx=t.x/S.AW*capCanvas.width,by=t.y/S.AH*capCanvas.height;
   var bw=t.w/S.AW*capCanvas.width,bh=t.h/S.AH*capCanvas.height;
   c.strokeStyle="#2ee59d";c.lineWidth=4;c.strokeRect(bx,by,bw,bh);
-  c.fillStyle="rgba(0,0,0,.65)";c.fillRect(0,capCanvas.height-34,capCanvas.width,34);
-  c.fillStyle="#c9ffe9";c.font="600 17px sans-serif";
-  var stamp=new Date(now).toLocaleString("ar")+(S.geo?"  ·  "+S.geo:"");
-  c.fillText("T-"+String(t.id).padStart(2,"0")+"  "+stamp,10,capCanvas.height-11);
+  c.fillStyle="rgba(0,0,0,.65)";c.fillRect(0,capCanvas.height-36,capCanvas.width,36);
+  c.fillStyle="#c9ffe9";c.font="600 16px sans-serif";
+  var brg=bearingOf(t);
+  var stamp=new Date(now).toLocaleString("ar")+(brg!=null?"  ·  "+brg+"° "+dirName(brg):"")+(S.geo?"  ·  "+S.geo:"");
+  c.fillText(tid(t)+"  "+stamp,10,capCanvas.height-12);
   var url=capCanvas.toDataURL("image/jpeg",0.78);
-  var cap={id:t.id,url:url,at:now,label:t.label,conf:t.conf,reason:reason,clip:null,geo:S.geo};
-  /* hard memory cap: oldest captures (and their clip URLs) are dropped */
+  var cap={id:t.id,url:url,at:now,label:t.label,conf:t.conf,reason:reason,clip:null,geo:S.geo,bearing:brg};
   pushCapped(S.caps,cap,30,function(old){
     if(old.clip){try{URL.revokeObjectURL(old.clip);}catch(e){} old.clip=null;}
     old.url=null;
   });
   var empty=$("railEmpty"); if(empty)empty.remove();
   var btn=document.createElement("button");btn.className="cap";
-  btn.innerHTML='<img alt="التقاط"><span>T-'+String(t.id).padStart(2,"0")+" "+
+  btn.innerHTML='<img alt="التقاط"><span>'+tid(t)+" "+
     new Date(now).toLocaleTimeString("ar",{hour:"2-digit",minute:"2-digit",second:"2-digit"})+"</span>";
   btn.querySelector("img").src=url;
   btn.onclick=function(){openViewer(cap);};
@@ -949,16 +1158,16 @@ function capture(t,reason){
   $("capN").textContent=S.caps.length;
   var fl=$("alertFlash");fl.classList.remove("go");void fl.offsetWidth;fl.classList.add("go");
   if(S.clip)recordClip(cap);
+  return cap;
 }
 function recordClip(cap){
-  if(!window.MediaRecorder||!S.stream||S.recorder)return; /* one clip at a time */
+  if(!window.MediaRecorder||!S.stream||S.recorder)return;
   runGuarded(function(){
     var rec=new MediaRecorder(S.stream),chunks=[];
     S.recorder=rec;
     rec.ondataavailable=function(e){if(e.data.size)chunks.push(e.data);};
     rec.onstop=function(){
       if(S.recorder===rec)S.recorder=null;
-      /* if the capture was already evicted by the memory cap, drop the clip */
       if(S.caps.indexOf(cap)>=0&&chunks.length)
         cap.clip=URL.createObjectURL(new Blob(chunks,{type:rec.mimeType}));
       chunks=[];
@@ -968,17 +1177,70 @@ function recordClip(cap){
   },function(){S.recorder=null;});
 }
 function openViewer(cap){
+  if(!cap||!cap.url){showToast("هذه الصورة خرجت من ذاكرة الجلسة");return;}
+  S.viewCap=cap;
   $("viewImg").src=cap.url;
   var v=$("viewVid");
   if(cap.clip){v.src=cap.clip;v.hidden=false;}else{v.hidden=true;v.removeAttribute("src");}
-  $("viewMeta").innerHTML="<b>T-"+String(cap.id).padStart(2,"0")+"</b> · "+
+  $("viewMeta").innerHTML="<b>"+tid(cap.id)+"</b> · "+
     (cap.label?(LABELS[cap.label]||cap.label)+" "+Math.round(cap.conf*100)+"%":"لم يُصنَّف")+
-    "<br>"+new Date(cap.at).toLocaleString("ar")+(cap.geo?"<br>"+cap.geo:"")+
-    (cap.reason?"<br>"+cap.reason:"");
+    "<br>"+new Date(cap.at).toLocaleString("ar")+
+    (cap.bearing!=null?"<br>الاتجاه "+cap.bearing+"° "+dirName(cap.bearing):"")+
+    (cap.geo?"<br>"+cap.geo:"")+(cap.reason?"<br>"+cap.reason:"");
   $("viewer").classList.add("open");
 }
-$("viewClose").onclick=function(){$("viewer").classList.remove("open");
-  var v=$("viewVid");v.pause();};
+$("viewClose").onclick=function(){$("viewer").classList.remove("open");$("viewVid").pause();};
+$("viewDl").onclick=function(){
+  if(!S.viewCap||!S.viewCap.url)return;
+  var a=document.createElement("a");
+  a.href=S.viewCap.url;a.download="radar-"+tid(S.viewCap.id)+".jpg";a.click();
+};
+
+/* ---------- target detail card ---------- */
+var cropCanvas=document.createElement("canvas");
+function openTarget(t){
+  S.followId=t.id;
+  var vw=cam.videoWidth||640,vh=cam.videoHeight||480;
+  var sx=Math.max(0,t.x/S.AW*vw),sy=Math.max(0,t.y/S.AH*vh);
+  var sw2=Math.max(20,t.w/S.AW*vw),sh2=Math.max(20,t.h/S.AH*vh);
+  cropCanvas.width=192;cropCanvas.height=192;
+  runGuarded(function(){
+    cropCanvas.getContext("2d").drawImage(cam,sx,sy,sw2,sh2,0,0,192,192);
+    $("tcImg").src=cropCanvas.toDataURL("image/jpeg",0.8);
+  });
+  var now=performance.now(),brg=bearingOf(t);
+  $("tcTitle").textContent=tid(t)+" · "+labelOf(t);
+  $("tcSub").textContent=(t.state==="moving"?"يتحرك الآن":"ثابت — مراقبة صامتة")+
+    (brg!=null?" · "+brg+"° "+dirName(brg):"");
+  $("tcState").textContent=t.state==="moving"?"متحرك":"مراقبة";
+  $("tcSpeed").textContent=Math.round(Math.hypot(t.vx,t.vy));
+  var hdg=Math.atan2(t.vx,-t.vy)*180/Math.PI;
+  $("tcHead").textContent=(t.state==="moving"&&Math.hypot(t.vx,t.vy)>4)?
+    Math.round((hdg+360)%360)+"°":"—";
+  $("tcDwell").textContent=Math.max(0,Math.round((now-t.born)/1000))+" ث";
+  $("tcFirst").textContent=new Date(Date.now()-(now-t.born))
+    .toLocaleTimeString("ar",{hour:"2-digit",minute:"2-digit",second:"2-digit"});
+  $("tcLast").textContent=new Date(Date.now()-(now-t.lastSeen))
+    .toLocaleTimeString("ar",{hour:"2-digit",minute:"2-digit",second:"2-digit"});
+  /* mini track map: real trail inside the frame */
+  var mc=$("tcMap"),ctx=mc.getContext("2d");
+  ctx.clearRect(0,0,mc.width,mc.height);
+  ctx.strokeStyle="rgba(56,214,245,.25)";ctx.lineWidth=1.4;
+  ctx.strokeRect(8,8,mc.width-16,mc.height-16);
+  ctx.beginPath();ctx.moveTo(mc.width/2,8);ctx.lineTo(mc.width/2,mc.height-8);ctx.stroke();
+  if(t.trail.length>1){
+    ctx.strokeStyle=t.state==="moving"?"#2ee59d":"#ffb020";ctx.lineWidth=3;ctx.beginPath();
+    t.trail.forEach(function(p,i){
+      var px=8+p.x/S.AW*(mc.width-16),py=8+p.y/S.AH*(mc.height-16);
+      i?ctx.lineTo(px,py):ctx.moveTo(px,py);});
+    ctx.stroke();
+    var last=t.trail[t.trail.length-1];
+    ctx.fillStyle="#fff";ctx.beginPath();
+    ctx.arc(8+last.x/S.AW*(mc.width-16),8+last.y/S.AH*(mc.height-16),5,0,7);ctx.fill();
+  }
+  $("targetCard").classList.add("open");
+}
+$("tcClose").onclick=function(){$("targetCard").classList.remove("open");S.followId=null;};
 
 /* ---------- COCO-SSD: lazy, throttled, never blocks motion ---------- */
 function loadModel(){
@@ -997,14 +1259,11 @@ function loadModel(){
   .then(function(m){S.model=m;S.modelLoading=false;
     setModelState("ready","جاهز — يصنّف الأجسام (إنسان/طائر…) على الجهاز");})
   .catch(function(){S.modelLoading=false;S.model=null;
-    /* degrade to motion-only, honestly; motion detection never depends on it */
-    setModelState("failed","تعذّر تحميله — الرصد يعمل بالحركة فقط وسيظهر «لم يُصنَّف»");
+    setModelState("failed","تعذّر تحميله — الرصد يعمل بالحركة فقط وسيظهر «لم يُصنَّف»، وفلتر «إنسان فقط» لن يكتم أي تنبيه");
     showToast("تعذّر تحميل نموذج التصنيف — الرصد الحركي مستمر");});
 }
 var inferCanvas=document.createElement("canvas");
 function maybeInfer(now){
-  /* never let classification compete with motion: one at a time, throttled,
-     skipped entirely while analysis is under load */
   if(!S.model||S.inferBusy||now-S.lastInfer<1400||!S.tracks.length)return;
   if(S.analysisMs>20)return;
   S.lastInfer=now;S.inferBusy=true;
@@ -1043,21 +1302,35 @@ function maybeInfer(now){
 function inferFailed(msg){
   S.inferErrors++;
   if(S.inferErrors>=2&&S.model){
-    S.model=null;   /* motion-only from here; never drag detection down */
-    setModelState("failed","تعطّل — الرصد يعمل بالحركة فقط وسيظهر «لم يُصنَّف»");
+    S.model=null;
+    setModelState("failed","تعطّل — الرصد يعمل بالحركة فقط وسيظهر «لم يُصنَّف»، وفلتر «إنسان فقط» لن يكتم أي تنبيه");
     showToast(msg);
   }
 }
-
-/* ---------- main analysis loop: error-isolated, always reschedules ----------
-   Every subsystem (motion, capture, sound, inference, drawing) runs guarded:
-   an exception in any of them can never break the chain. The next frame is
-   scheduled in `finally`, the watchdog restarts the loop if frames stop
-   completing, and adaptive skipping has a hard floor (nextInterval). */
-var loopTimer=null,loopGen=0;
-function scheduleLoop(gen,delay){
-  loopTimer=setTimeout(function(){loop(gen);},delay);
+/* smart alert filter: suppress only a confidently non-person body */
+function filterSuppresses(t){
+  return S.alertFilter==="person"&&t.label&&t.label!=="person"&&t.conf>=0.55;
 }
+function handleEpisode(t,reason){
+  var zone=t.cy<S.AH*0.45?"sky":"gnd";
+  S.zoneMoves[zone]++;
+  var minute=S.sessionStart?Math.floor((Date.now()-S.sessionStart)/60000):0;
+  S.minuteMoves[minute]=(S.minuteMoves[minute]||0)+1;
+  if(filterSuppresses(t)){
+    pushEvent("moved",t,"تحرك — كُتم التنبيه بالفلتر ("+labelOf(t)+")");
+    return;
+  }
+  var cap=null;
+  if(S.preset!=="alert")
+    cap=runGuarded(function(){return capture(t,reason);})?S.caps[0]&&S.caps[0].id===t.id?S.caps[0]:null:null;
+  pushEvent("moved",t,reason,cap);
+  if((zone==="sky"&&S.zoneSky)||(zone==="gnd"&&S.zoneGnd))
+    runGuarded(function(){alarm(zone);});
+}
+
+/* ---------- main analysis loop: error-isolated, always reschedules ---------- */
+var loopTimer=null,loopGen=0;
+function scheduleLoop(gen,delay){loopTimer=setTimeout(function(){loop(gen);},delay);}
 function restartLoop(){
   loopGen++;clearTimeout(loopTimer);
   watchdog.beat(performance.now());
@@ -1077,10 +1350,12 @@ function loop(gen){
       var r=null;
       var ok=runGuarded(function(){
         var g=grabGray();
+        runGuarded(function(){calibrateStep(g);});
         r=S.det.process(g,t0);
         S.tracks=r.tracks;
         runGuarded(function(){updateHeatFlow(g);});
-      },function(){ /* analysis error: counted below, loop lives on */ });
+        runGuarded(trackTransitions);
+      },function(){});
       if(ok){
         S.errStreak=0;
         if(r&&r.sceneReset)S.sceneResetUntil=t0+700;
@@ -1088,14 +1363,14 @@ function loop(gen){
           r.episodes.forEach(function(t){
             var zone=t.cy<S.AH*0.45?"sky":"gnd";
             runGuarded(function(){
-              capture(t,"بدأ الحركة — "+(zone==="sky"?"منطقة السماء":"منطقة الأرض"));});
-            runGuarded(function(){
-              if((zone==="sky"&&S.zoneSky)||(zone==="gnd"&&S.zoneGnd))alarm(zone);});
+              handleEpisode(t,"بدأ الحركة — "+(zone==="sky"?"منطقة السماء":"منطقة الأرض"));});
           });
           if(S.perim)S.tracks.forEach(function(t){
             var side=t.cx<S.AW/2?-1:1;
-            if(t._side&&side!==t._side&&t.state==="moving"){
-              runGuarded(function(){capture(t,"عبر خط المحيط");});
+            if(t._side&&side!==t._side&&t.state==="moving"&&!filterSuppresses(t)){
+              var cap=null;
+              if(S.preset!=="alert")runGuarded(function(){cap=capture(t,"عبر خط المحيط");});
+              pushEvent("crossed",t,"عبر خط المحيط",cap);
               runGuarded(function(){alarm("gnd");});
             }
             t._side=side;
@@ -1103,7 +1378,6 @@ function loop(gen){
         }
         runGuarded(function(){maybeInfer(t0);});
       }else{
-        /* repeated analysis failure = sick stream/detector: recover, don't freeze */
         S.errStreak++;
         if(S.errStreak>=12&&t0-S.lastRecoveryAt>6000){
           S.lastRecoveryAt=t0;S.errStreak=0;
@@ -1116,34 +1390,33 @@ function loop(gen){
         if(S.mode==="radar"){
           var dpr=Math.min(2,window.devicePixelRatio||1);
           var sw=stage.clientWidth,sh=stage.clientHeight;
-          if(sw&&scopeMain.width!==sw*dpr){scopeMain.width=sw*dpr;scopeMain.height=sh*dpr;}
+          if(sw&&(scopeMain.width!==Math.round(sw*dpr)||scopeMain.height!==Math.round(sh*dpr))){
+            scopeMain.width=sw*dpr;scopeMain.height=sh*dpr;}
           drawScope(scopeMain,true);
         }else drawScope(scopePip,false);
       });
       sweepA+=0.045;
     }else if(S.running&&recovery.state==="idle"){
-      /* video not ready yet (starting / swapping): keep beating, watchdog
-         + stream-health checks below decide if this becomes a re-acquire */
       if(cam.paused&&!document.hidden)runGuarded(function(){
         cam.play().catch(function(){});});
     }
-  }catch(e){ /* last-resort guard: nothing escapes a frame */ }
+  }catch(e){}
   finally{
     var dt=performance.now()-t0;
     S.analysisMs=S.analysisMs*0.85+dt*0.15;
-    S.interval=nextInterval(S.analysisMs);   /* floor: never effectively stops */
+    S.interval=nextInterval(S.analysisMs);
     S.frames++;
     if(t0-S.fpsAt>1000){S.fps=S.frames;S.frames=0;S.fpsAt=t0;
       runGuarded(function(){
-        $("fpsN").textContent=S.fps;$("trkN").textContent=S.tracks.length;});}
+        $("fpsN").textContent=S.fps;$("trkN").textContent=S.tracks.length;
+        if(S.heading!=null){$("hdgPill").hidden=false;
+          $("hdgN").textContent=Math.round(S.heading)+"° "+dirName(S.heading);}
+      });}
     watchdog.beat(performance.now());
     if(S.running&&gen===loopGen)
       scheduleLoop(gen,Math.max(16,S.interval-dt));
   }
 }
-/* Watchdog + stream-health monitor: runs independently of the loop chain.
-   If no analysis frame completes for >2s while running, restart the loop;
-   if the video clock stops advancing, re-acquire the camera. */
 setInterval(function(){
   if(!S.running||document.hidden)return;
   var now=performance.now();
@@ -1169,8 +1442,6 @@ setInterval(function(){
 },500);
 document.addEventListener("visibilitychange",function(){
   if(document.hidden)return;
-  /* returning from background/lock: timers were throttled, video may be
-     paused or its track ended — resume everything, never stay frozen */
   watchdog.beat(performance.now());
   lastVideoTime=-1;lastVideoAdvanceAt=performance.now();
   if(S.running){
@@ -1191,15 +1462,16 @@ function requestWakeLock(){
 
 /* ---------- start / stop ---------- */
 function setRunningUI(){
-  $("startBtn").textContent=S.running?"إيقاف الرصد":"بدء الرصد";
+  $("startBtn").textContent=S.running?"إيقاف":"بدء";
   $("startBtn").classList.toggle("stop",S.running);
   $("stateTx").textContent=S.running?"يرصد الآن":"متوقف";
   $("liveDot").className="dot"+(S.running?" live":"");
   $("fpsPill").hidden=!S.running;
   $("startOv").classList.toggle("hide",S.running);
+  document.body.classList.toggle("running",S.running);
 }
 function start(mode){
-  audio(); /* unlock sound inside the tap */
+  audio();
   S.mode=mode;document.body.classList.toggle("mode-radar",mode==="radar");
   $("modeBtn").classList.toggle("on",mode==="radar");
   var err=$("startErr");err.style.display="none";
@@ -1212,12 +1484,14 @@ function start(mode){
   startStream().then(function(){
     analysisDims();
     S.det=createDetector({w:S.AW,h:S.AH,sensitivity:+$("sens").value});
-    S.tracks=[];S.running=true;S.sessionStart=Date.now();S.fpsAt=performance.now();
+    S.tracks=[];S.prevStates={};S.loiterSeen={};
+    S.running=true;S.sessionStart=Date.now();S.fpsAt=performance.now();
     S.errStreak=0;lastVideoTime=-1;lastVideoAdvanceAt=performance.now();
     heatGrid=null;prevGray=null;
+    S.calib={active:S.autoCal,n:0,sum:0,prev:null};
     $("retryOv").classList.remove("show");
     setRunningUI();restartLoop();requestWakeLock();
-    setTimeout(loadModel,2500);           /* lazy: after detection is live */
+    setTimeout(loadModel,2500);
     if(navigator.geolocation)navigator.geolocation.getCurrentPosition(function(p){
       S.geo=p.coords.latitude.toFixed(5)+", "+p.coords.longitude.toFixed(5);
     },function(){},{timeout:6000});
@@ -1234,9 +1508,10 @@ function stop(){
   if(wakeLock){try{wakeLock.release();}catch(e){} wakeLock=null;}
   if(S.stream)S.stream.getTracks().forEach(function(t){
     t.onended=null;t.onmute=null;t.onunmute=null;t.stop();});
-  S.stream=null;cam.srcObject=null;S.tracks=[];
+  S.stream=null;cam.srcObject=null;S.tracks=[];S.prevStates={};
   $("gatePill").classList.remove("show");
   $("retryOv").classList.remove("show");
+  $("targetCard").classList.remove("open");
   octx.clearRect(0,0,ov.width,ov.height);
   setRunningUI();
 }
@@ -1249,30 +1524,43 @@ $("modeBtn").onclick=function(){
   $("modeBtn").classList.toggle("on",S.mode==="radar");
   if(S.running)drawOverlay();
 };
-$("pip").onclick=function(){$("modeBtn").click();};
+$("pip").onclick=function(e){e.stopPropagation();$("modeBtn").click();};
 $("soundBtn").onclick=function(){S.sound=!S.sound;
-  $("soundBtn").classList.toggle("on",S.sound);if(S.sound)alarm("gnd");};
+  $("soundBtn").classList.toggle("on",S.sound);if(S.sound&&S.preset!=="silent")alarm("gnd");};
+document.querySelectorAll(".preset").forEach(function(b){
+  b.onclick=function(){
+    S.preset=b.dataset.preset;
+    document.querySelectorAll(".preset").forEach(function(x){
+      x.classList.toggle("on",x===b);});
+    showToast(S.preset==="monitor"?"وضع المراقبة: التقاط + صوت":
+      S.preset==="alert"?"تنبيه فقط: صوت بلا صور":"وضع صامت: صور بلا صوت");
+  };
+});
 $("flipBtn").onclick=function(){
   S.facing=S.facing==="environment"?"user":"environment";
   if(!S.running)return;
   recovery.reset();
   startStream().then(function(){analysisDims();
     S.det=createDetector({w:S.AW,h:S.AH,sensitivity:+$("sens").value});
-    S.tracks=[];lastVideoTime=-1;lastVideoAdvanceAt=performance.now();
+    S.tracks=[];S.prevStates={};lastVideoTime=-1;lastVideoAdvanceAt=performance.now();
     restartLoop();
   }).catch(function(){reacquireStream("تعذّر قلب الكاميرا");});
 };
 $("torchBtn").onclick=function(){
-  if(!S.stream)return;
+  if(!S.stream||!S.running){showToast("ابدأ الرصد أولاً لتشغيل الكشاف");return;}
   var tr=S.stream.getVideoTracks()[0];
+  var caps=tr.getCapabilities?tr.getCapabilities():{};
+  if(!caps.torch){showToast("الكشاف غير مدعوم على هذه الكاميرا/المتصفح");return;}
   S.torch=!S.torch;
   tr.applyConstraints({advanced:[{torch:S.torch}]})
     .then(function(){$("torchBtn").classList.toggle("on",S.torch);})
-    .catch(function(){S.torch=false;});
+    .catch(function(){S.torch=false;showToast("تعذّر تشغيل الكشاف على هذا الجهاز");});
 };
 
 /* ---------- compass ---------- */
+var orientationBound=false;
 function requestOrientation(){
+  if(orientationBound)return;
   function on(e){
     var h=e.webkitCompassHeading!=null?e.webkitCompassHeading:
       (e.alpha!=null?360-e.alpha:null);
@@ -1280,29 +1568,34 @@ function requestOrientation(){
   }
   if(window.DeviceOrientationEvent&&DeviceOrientationEvent.requestPermission)
     DeviceOrientationEvent.requestPermission().then(function(r){
-      if(r==="granted")window.addEventListener("deviceorientation",on);}).catch(function(){});
-  else window.addEventListener("deviceorientationabsolute",on),
-       window.addEventListener("deviceorientation",on);
+      if(r==="granted"){orientationBound=true;
+        window.addEventListener("deviceorientation",on);}}).catch(function(){});
+  else{orientationBound=true;
+    window.addEventListener("deviceorientationabsolute",on);
+    window.addEventListener("deviceorientation",on);}
 }
 
-/* ---------- tap a body to follow / inspect ---------- */
+/* ---------- tap a body / blip to inspect ---------- */
 stage.addEventListener("click",function(e){
-  if(!S.running||S.mode!=="cam")return;
-  var r=stage.getBoundingClientRect(),m=viewMap();
+  if(!S.running)return;
+  if(e.target.closest("#targetCard")||e.target.closest("#pip")||
+     e.target.closest("#startOv")||e.target.closest("#retryOv"))return;
+  var r=stage.getBoundingClientRect();
   var px=e.clientX-r.left,py=e.clientY-r.top,hit=null;
-  S.tracks.forEach(function(t){
-    if(px>=m.x(t.x)&&px<=m.x(t.x+t.w)&&py>=m.y(t.y)&&py<=m.y(t.y+t.h))hit=t;});
-  var info=$("trackInfo");
-  if(hit){
-    S.followId=hit.id;
-    var bearing=S.heading!=null?Math.round((S.heading+(hit.cx/S.AW-0.5)*62+360)%360)+"°":"—";
-    info.innerHTML="<b>T-"+String(hit.id).padStart(2,"0")+"</b> "+
-      (hit.label?(LABELS[hit.label]||hit.label)+" "+Math.round(hit.conf*100)+"%":"لم يُصنَّف")+
-      "<br>الحالة: "+(hit.state==="moving"?"يتحرك":"ثابت — مراقبة صامتة")+
-      "<br>الاتجاه: "+bearing+" · السرعة النسبية: "+Math.round(Math.hypot(hit.vx,hit.vy))+
-      "<br>منذ: "+Math.max(0,Math.round((performance.now()-hit.born)/1000))+" ث";
-    info.style.display="block";
-  }else{S.followId=null;info.style.display="none";}
+  if(S.mode==="radar"){
+    var dpr=Math.min(2,window.devicePixelRatio||1),best=1e18;
+    S.lastBlips.forEach(function(b){
+      var d=Math.hypot(b.x/dpr-px,b.y/dpr-py);
+      if(d<44&&d<best){best=d;
+        S.tracks.forEach(function(t){if(t.id===b.id)hit=t;});}
+    });
+  }else{
+    var m=viewMap();
+    S.tracks.forEach(function(t){
+      if(px>=m.x(t.x)&&px<=m.x(t.x+t.w)&&py>=m.y(t.y)&&py<=m.y(t.y+t.h))hit=t;});
+  }
+  if(hit)openTarget(hit);
+  else{$("targetCard").classList.remove("open");S.followId=null;}
 });
 
 /* ---------- sheets ---------- */
@@ -1312,6 +1605,7 @@ function closeSheets(){document.querySelectorAll(".sheet").forEach(function(s){s
 $("scrim").onclick=closeSheets;
 $("setBtn").onclick=function(){openSheet("setSheet");};
 $("reportBtn").onclick=function(){fillReport();openSheet("repSheet");};
+$("evBtn").onclick=function(){fillEvents();openSheet("evSheet");};
 function tgl(id,fn){$(id).onclick=function(){$(id).classList.toggle("on");
   fn($(id).classList.contains("on"));}; }
 tgl("zoneSky",function(v){S.zoneSky=v;});
@@ -1321,31 +1615,87 @@ tgl("heatTgl",function(v){S.heat=v;if(!v)heatGrid=null;});
 tgl("flowTgl",function(v){S.flow=v;if(!v)flowVecs=[];});
 tgl("clipTgl",function(v){S.clip=v;});
 tgl("stealthTgl",function(v){document.body.classList.toggle("stealth",v);});
+tgl("lowTgl",function(v){S.lowLight=v;document.body.classList.toggle("lowlight",v);
+  showToast(v?"تعزيز الإضاءة المنخفضة مفعّل":"تعزيز الإضاءة المنخفضة مطفأ");});
+tgl("autoCalTgl",function(v){S.autoCal=v;
+  if(v&&S.running)S.calib={active:true,n:0,sum:0,prev:null};});
 tgl("fsTgl",function(v){
   if(v&&document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(function(){});
   else if(document.exitFullscreen)document.exitFullscreen().catch(function(){});
 });
-$("fsBtn").onclick=function(){
-  if(document.fullscreenElement)document.exitFullscreen().catch(function(){});
-  else if(document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(function(){});
+$("sens").oninput=function(){
+  if(S.det)S.det.setSensitivity(+this.value);
+  if(S.autoCal){S.autoCal=false;$("autoCalTgl").classList.remove("on");S.calib.active=false;}
 };
-$("sens").oninput=function(){if(S.det)S.det.setSensitivity(+this.value);};
+document.querySelectorAll("#filterSeg button").forEach(function(b){
+  b.onclick=function(){
+    S.alertFilter=b.dataset.f;
+    document.querySelectorAll("#filterSeg button").forEach(function(x){
+      x.classList.toggle("on",x===b);});
+    if(S.alertFilter==="person"&&!S.model)
+      showToast("النموذج غير جاهز بعد — لن يُكتم أي تنبيه حتى يصنّف بثقة",3400);
+  };
+});
 
-/* ---------- report ---------- */
+/* ---------- timeline + report ---------- */
+var EV_ICONS={
+  entered:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v10M7 8l5 5 5-5"/><path d="M4 17v3h16v-3"/></svg>',
+  moved:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 12h13M12 6l6 6-6 6"/></svg>',
+  stopped:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>',
+  crossed:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v18" stroke-dasharray="3 3"/><path d="M4 12h13M13 7l5 5-5 5"/></svg>',
+  loiter:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>'};
+function fillEvents(){
+  var list=$("evList");list.innerHTML="";
+  if(!S.events.length){
+    list.innerHTML='<div class="sub">لا أحداث بعد — ابدأ الرصد وستظهر هنا لحظة بلحظة.</div>';return;}
+  S.events.forEach(function(ev){
+    var b=document.createElement("button");b.className="evRow";
+    var thumb=ev.cap&&ev.cap.url?'<img alt="">':
+      '<span class="ic">'+(EV_ICONS[ev.type]||EV_ICONS.moved)+"</span>";
+    b.innerHTML=thumb+'<div class="tx"><b>'+(ev.tid!=null?tid(ev.tid):"")+"</b> · "+ev.text+
+      "<br>"+new Date(ev.at).toLocaleString("ar")+
+      (ev.cap?" · اضغط لعرض الصورة":"")+"</div>";
+    if(ev.cap&&ev.cap.url)b.querySelector("img").src=ev.cap.url;
+    b.onclick=function(){if(ev.cap){closeSheets();openViewer(ev.cap);}};
+    list.appendChild(b);
+  });
+}
 function fmtDur(ms){var s=Math.floor(ms/1000);
   return Math.floor(s/60)+":"+String(s%60).padStart(2,"0");}
 function fillReport(){
+  var moves=S.zoneMoves.sky+S.zoneMoves.gnd;
   $("stCaps").textContent=S.caps.length;
   $("stTracks").textContent=S.det?S.det.totalTracks:0;
   $("stDur").textContent=S.sessionStart?fmtDur(Date.now()-S.sessionStart):"0:00";
+  $("stMoves").textContent=moves;
+  $("stZone").textContent=!moves?"—":(S.zoneMoves.sky>S.zoneMoves.gnd?"السماء":
+    S.zoneMoves.gnd>S.zoneMoves.sky?"الأرض":"متعادل");
+  $("stEvents").textContent=S.events.length;
   $("repSub").textContent=S.sessionStart?
-    "بدأت "+new Date(S.sessionStart).toLocaleString("ar")+(S.geo?" · الموقع "+S.geo:""):
+    "بدأت "+new Date(S.sessionStart).toLocaleString("ar")+(S.geo?" · الموقع "+S.geo:"")+
+    " · سماء "+S.zoneMoves.sky+" / أرض "+S.zoneMoves.gnd:
     "لم تبدأ جلسة بعد.";
+  /* activity by minute chart from real confirmed moves */
+  var chart=$("chart");chart.innerHTML="";
+  var mins=Object.keys(S.minuteMoves).map(Number);
+  var lastMin=S.sessionStart?Math.floor((Date.now()-S.sessionStart)/60000):0;
+  var span=Math.max(5,Math.min(30,lastMin+1));
+  var max=1;
+  for(var i=0;i<span;i++)max=Math.max(max,S.minuteMoves[i]||0);
+  if(!mins.length&&!S.sessionStart)
+    chart.innerHTML='<div class="sub" style="margin:auto">لا نشاط بعد</div>';
+  else for(var j=0;j<span;j++){
+    var v=S.minuteMoves[j]||0;
+    var wrap=document.createElement("div");wrap.className="barWrap";
+    wrap.innerHTML='<div class="bar" style="height:'+Math.max(4,v/max*58)+'px" title="'+v+'"></div>'+
+      '<div class="bl">'+j+"</div>";
+    chart.appendChild(wrap);
+  }
   var list=$("capList");list.innerHTML="";
   if(!S.caps.length)list.innerHTML='<div class="sub">لا التقاطات في هذه الجلسة.</div>';
   S.caps.forEach(function(cap){
     var b=document.createElement("button");b.className="capRow";
-    b.innerHTML='<img alt=""><div class="tx"><b>T-'+String(cap.id).padStart(2,"0")+"</b> · "+
+    b.innerHTML='<img alt=""><div class="tx"><b>'+tid(cap.id)+"</b> · "+
       (cap.label?(LABELS[cap.label]||cap.label):"لم يُصنَّف")+"<br>"+
       new Date(cap.at).toLocaleString("ar")+(cap.clip?" · مع مقطع فيديو":"")+"</div>";
     b.querySelector("img").src=cap.url;
@@ -1354,14 +1704,22 @@ function fillReport(){
   });
 }
 $("dlReport").onclick=function(){
-  var lines=["رادار الكاميرا — تقرير جلسة",
+  var lines=["رادار الكاميرا — تقرير جلسة (الإصدار 3.0)",
     "البدء: "+(S.sessionStart?new Date(S.sessionStart).toLocaleString("ar"):"—"),
     "المدة: "+(S.sessionStart?fmtDur(Date.now()-S.sessionStart):"—"),
     "أجسام رُصدت: "+(S.det?S.det.totalTracks:0),
-    "التقاطات: "+S.caps.length,""];
+    "حركات مؤكدة: "+(S.zoneMoves.sky+S.zoneMoves.gnd)+
+      " (سماء "+S.zoneMoves.sky+" / أرض "+S.zoneMoves.gnd+")",
+    "التقاطات: "+S.caps.length,"","— الخط الزمني —"];
+  S.events.slice().reverse().forEach(function(ev){
+    lines.push(new Date(ev.at).toLocaleString("ar")+" | "+
+      (ev.tid!=null?tid(ev.tid):"")+" | "+ev.text);
+  });
+  lines.push("","— الالتقاطات —");
   S.caps.slice().reverse().forEach(function(c){
-    lines.push("T-"+String(c.id).padStart(2,"0")+" | "+new Date(c.at).toLocaleString("ar")+
+    lines.push(tid(c.id)+" | "+new Date(c.at).toLocaleString("ar")+
       " | "+(c.label?(LABELS[c.label]||c.label)+" "+Math.round(c.conf*100)+"%":"لم يُصنَّف")+
+      (c.bearing!=null?" | "+c.bearing+"°":"")+
       (c.geo?" | "+c.geo:"")+(c.reason?" | "+c.reason:""));
   });
   var a=document.createElement("a");
