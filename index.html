@@ -132,6 +132,22 @@ input[type=range]{width:140px;accent-color:var(--grn2);flex:none}
 #viewer img,#viewer video{max-width:100%;max-height:66dvh;border-radius:16px;border:1px solid var(--line)}
 #viewer .meta{color:var(--dim);font-size:13px;text-align:center;line-height:1.9}
 #viewer .meta b{color:var(--txt)}
+#toast{position:absolute;bottom:14px;left:50%;transform:translate(-50%,16px);z-index:25;
+  background:var(--panel2);border:1px solid rgba(46,229,157,.45);color:var(--txt);
+  border-radius:999px;padding:8px 16px;font-size:13px;font-weight:600;white-space:nowrap;
+  opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;max-width:92%}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+#gatePill{position:absolute;top:44px;inset-inline-start:10px;z-index:6;display:none;
+  background:rgba(46,30,2,.9);border:1px solid var(--amb);color:var(--amb);
+  border-radius:999px;padding:6px 13px;font-size:12.5px;font-weight:700}
+#gatePill.show{display:block}
+#retryOv{position:absolute;inset:0;z-index:22;display:none;flex-direction:column;align-items:center;
+  justify-content:center;gap:14px;padding:24px;text-align:center;background:rgba(3,7,6,.86)}
+#retryOv.show{display:flex}
+#retryOv p{margin:0;color:var(--txt);font-size:15px;line-height:1.9;max-width:340px}
+#retryBtn{height:52px;padding:0 34px;border-radius:16px;font-size:16px;font-weight:700;color:#04241a;
+  background:linear-gradient(135deg,#3df0ab,#12b981)}
+.ver{color:var(--dim);font-size:11.5px;text-align:center;margin-top:14px}
 body.stealth #topbar,body.stealth #bar,body.stealth #rail{opacity:.14}
 body.stealth #stage{filter:brightness(.55)}
 @media (min-width:820px){
@@ -159,6 +175,12 @@ body.stealth #stage{filter:brightness(.55)}
       <canvas id="overlay"></canvas>
       <div id="pip" role="button" aria-label="تكبير الرادار"><canvas id="scopePip" width="336" height="336"></canvas></div>
       <div id="hud"></div>
+      <div id="gatePill">متوقف مؤقتاً — دوران سريع</div>
+      <div id="toast" role="status"></div>
+      <div id="retryOv">
+        <p id="retryMsg">توقّف بث الكاميرا ولم تنجح إعادة تشغيله تلقائياً.</p>
+        <button id="retryBtn">إعادة تشغيل الكاميرا</button>
+      </div>
       <div id="alertFlash"></div>
       <div id="trackInfo"></div>
       <div id="startOv">
@@ -176,6 +198,7 @@ body.stealth #stage{filter:brightness(.55)}
           </button>
         </div>
         <div id="startErr"></div>
+        <div class="ver">الإصدار 2.1</div>
       </div>
     </div>
 
@@ -237,7 +260,9 @@ body.stealth #stage{filter:brightness(.55)}
     <button class="tgl" id="stealthTgl" aria-label="الوضع الخفي"></button></div>
   <div class="row"><div class="tx"><b>ملء الشاشة</b><span>إخفاء أشرطة المتصفح إن سمح الجهاز</span></div>
     <button class="tgl" id="fsTgl" aria-label="ملء الشاشة"></button></div>
+  <div class="row"><div class="tx"><b>حالة نموذج التصنيف</b><span id="modelStateTx">يُحمَّل بعد بدء الرصد — الرصد الحركي يعمل بدونه دائماً</span></div></div>
   <div class="note">حدود صريحة: الكاميرا ترى فقط ما أمامها — لا رؤية عبر الجدران ولا خلفها. التصنيف (إنسان/طائر…) يأتي من نموذج COCO-SSD يعمل على جهازك ويُحمَّل بعد بدء الرصد حتى لا يبطئ البداية؛ إن لم يثق يظهر «لم يُصنَّف». ثبّت الهاتف أو حرّكه ببطء لرصد أدق.</div>
+  <div class="ver">رادار الكاميرا — الإصدار 2.1</div>
 </section>
 
 <section class="sheet" id="repSheet" aria-label="التقرير">
@@ -480,11 +505,109 @@ function createDetector(opts){
     W:W,H:H
   };
 }
-if(typeof module!=="undefined"&&module.exports)module.exports={createDetector:createDetector};
+/* ===== Resilience helpers: pure, DOM-free, unit-tested with failure injection =====
+   The loop must never die silently: every frame is error-isolated, a watchdog
+   restarts a stalled loop, stream recovery is a bounded state machine, the
+   rotation gate can never latch, adaptive skipping has a hard floor, and
+   capture storage is capped with eviction cleanup. */
+function runGuarded(fn,onErr){
+  try{ fn(); return true; }
+  catch(e){ if(onErr){ try{ onErr(e); }catch(_){} } return false; }
+}
+/* Adaptive analysis interval: slows under load, hard floor so it never
+   effectively stops, recovers as soon as load drops. */
+function nextInterval(analysisMs){
+  if(!(analysisMs>0)) return 83;
+  if(analysisMs>26) return 250;
+  if(analysisMs>15) return 150;
+  if(analysisMs>10) return 110;
+  return 83;
+}
+/* Watchdog: beat() after each completed frame; check() true once when no
+   frame completed for >timeoutMs (then re-arms so it cannot spam restarts). */
+function createWatchdog(timeoutMs){
+  var last=0;
+  return {
+    beat:function(now){ last=now; },
+    check:function(now,running){
+      if(!running||!last) return false;
+      if(now-last>timeoutMs){ last=now; return true; }
+      return false;
+    },
+    get lastBeat(){ return last; }
+  };
+}
+/* Fast-rotation pause gate: pauses above fastDegPerSec, resumes the moment
+   rotation slows below slowDegPerSec, and auto-expires if orientation events
+   stop arriving (staleMs) — it can never latch paused. */
+function createRotationGate(opts){
+  opts=opts||{};
+  var fast=opts.fast||90, slow=opts.slow||45, stale=opts.staleMs||900;
+  var lastHeading=null,lastAt=0,paused=false;
+  function angDiff(a,b){ var d=Math.abs(a-b)%360; return d>180?360-d:d; }
+  return {
+    update:function(heading,now){
+      if(heading==null||!isFinite(heading)) return paused;
+      if(lastHeading!=null&&now>lastAt){
+        var rate=angDiff(heading,lastHeading)/((now-lastAt)/1000);
+        if(rate>fast) paused=true;
+        else if(rate<slow) paused=false;
+      }
+      lastHeading=heading; lastAt=now;
+      return paused;
+    },
+    isPaused:function(now){
+      if(paused&&now-lastAt>stale) paused=false;   /* never latch */
+      return paused;
+    },
+    reset:function(){ paused=false; lastHeading=null; lastAt=0; }
+  };
+}
+/* Stream re-acquire state machine: bounded retries, no overlapping attempts,
+   explicit failed state (UI shows a retry button), resettable by the user. */
+function createRecovery(maxAttempts){
+  var state="idle",attempts=0;
+  return {
+    begin:function(){
+      if(state==="reacquiring"||state==="failed") return "ignore";
+      state="reacquiring"; return "go";
+    },
+    success:function(){ state="idle"; attempts=0; },
+    failure:function(){
+      attempts++;
+      if(attempts>=maxAttempts){ state="failed"; return "failed"; }
+      state="waiting"; return "retry";
+    },
+    reset:function(){ state="idle"; attempts=0; },
+    get state(){ return state; },
+    get attempts(){ return attempts; }
+  };
+}
+/* Capped newest-first storage: evicted items get cleanup (revoke URLs). */
+function pushCapped(arr,item,cap,onEvict){
+  arr.unshift(item);
+  while(arr.length>cap){
+    var old=arr.pop();
+    if(onEvict){ try{ onEvict(old); }catch(_){} }
+  }
+  return arr;
+}
+if(typeof module!=="undefined"&&module.exports)module.exports={
+  createDetector:createDetector,runGuarded:runGuarded,nextInterval:nextInterval,
+  createWatchdog:createWatchdog,createRotationGate:createRotationGate,
+  createRecovery:createRecovery,pushCapped:pushCapped};
 </script>
 
 <script>
 "use strict";
+/* roundRect is missing on older Safari — its absence used to throw inside the
+   draw step the moment the first body appeared, killing the loop for good. */
+if(window.CanvasRenderingContext2D&&!CanvasRenderingContext2D.prototype.roundRect){
+  CanvasRenderingContext2D.prototype.roundRect=function(x,y,w,h,r){
+    r=Math.min(r,w/2,h/2);
+    this.moveTo(x+r,y);this.arcTo(x+w,y,x+w,y+h,r);this.arcTo(x+w,y+h,x,y+h,r);
+    this.arcTo(x,y+h,x,y,r);this.arcTo(x,y,x+w,y,r);this.closePath();return this;};
+}
 var $=function(id){return document.getElementById(id);};
 var cam=$("cam"),stage=$("stage"),ov=$("overlay"),octx=ov.getContext("2d");
 var scopeMain=$("scopeMain"),scopePip=$("scopePip");
@@ -492,7 +615,22 @@ var S={running:false,mode:"cam",facing:"environment",sound:true,stream:null,
   det:null,AW:144,AH:192,tracks:[],caps:[],sessionStart:0,heading:null,
   zoneSky:true,zoneGnd:true,perim:false,heat:false,flow:false,clip:false,
   followId:null,lastCapAt:0,model:null,modelLoading:false,lastInfer:0,
-  geo:null,torch:false,fps:0,frames:0,fpsAt:0,analysisMs:8,interval:83};
+  geo:null,torch:false,fps:0,frames:0,fpsAt:0,analysisMs:8,interval:83,
+  errStreak:0,lastRecoveryAt:0,sceneResetUntil:0,modelState:"idle",
+  inferBusy:false,inferErrors:0,recorder:null};
+var watchdog=createWatchdog(2000);
+var rotGate=createRotationGate({fast:90,slow:45,staleMs:900});
+var recovery=createRecovery(3);
+var toastTimer=null;
+function showToast(msg,ms){
+  var t=$("toast");t.textContent=msg;t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(function(){t.classList.remove("show");},ms||2600);
+}
+function setModelState(st,msg){
+  S.modelState=st;
+  var el=$("modelStateTx");if(el&&msg)el.textContent=msg;
+}
 var LABELS={person:"إنسان",bird:"طائر",airplane:"طيّارة",car:"سيارة",motorcycle:"دراجة",
   bicycle:"دراجة هوائية",bus:"حافلة",truck:"شاحنة",cat:"قط",dog:"كلب",horse:"حصان",
   door:"باب",chair:"كرسي",bottle:"قارورة",cellphone:"هاتف","cell phone":"هاتف"};
@@ -506,7 +644,12 @@ var AC=null;
 function audio(){ if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)();}catch(e){}}
   if(AC&&AC.state==="suspended")AC.resume(); return AC; }
 function alarm(zone){
-  if(!S.sound)return; var ac=audio(); if(!ac)return;
+  if(!S.sound)return;
+  runGuarded(function(){alarmInner(zone);});
+}
+function alarmInner(zone){
+  var ac=audio(); if(!ac)return;
+  if(ac.state==="interrupted"||ac.state==="suspended")ac.resume();
   var t=ac.currentTime, comp=ac.createDynamicsCompressor();
   comp.threshold.value=-12; comp.ratio.value=12; comp.connect(ac.destination);
   var freqs = zone==="sky" ? [1560,1170,1560] : [880,660,880];
@@ -529,6 +672,7 @@ function startStream(){
     audio:false
   }).then(function(st){
     S.stream=st; cam.srcObject=st;
+    attachTrackHealth(st);
     return cam.play().catch(function(){});
   }).then(function(){
     return new Promise(function(res){
@@ -538,6 +682,63 @@ function startStream(){
     });
   });
 }
+/* ---------- stream health: dead/muted track or stalled video -> re-acquire ---------- */
+function attachTrackHealth(st){
+  st.getVideoTracks().forEach(function(tr){
+    tr.onended=function(){ if(S.running&&S.stream===st)reacquireStream("انتهى بث الكاميرا"); };
+    tr.onmute=function(){
+      /* mute can be a brief interruption (call, another app): give it a
+         moment, re-acquire only if it stays muted/ended */
+      setTimeout(function(){
+        if(S.running&&S.stream===st&&(tr.muted||tr.readyState==="ended"))
+          reacquireStream("توقّف بث الكاميرا");
+      },2500);
+    };
+    tr.onunmute=function(){ if(S.running)showToast("عاد بث الكاميرا"); };
+  });
+}
+var lastVideoTime=-1,lastVideoAdvanceAt=0,lastPlayTryAt=0;
+cam.addEventListener("ended",function(){ if(S.running)reacquireStream("انتهى بث الكاميرا"); });
+cam.addEventListener("pause",function(){
+  /* iOS pauses video on interruptions; while running, try to resume */
+  if(!S.running||document.hidden)return;
+  var now=performance.now();
+  if(now-lastPlayTryAt<1500)return; lastPlayTryAt=now;
+  cam.play().catch(function(){});
+});
+function reacquireStream(reason){
+  if(!S.running)return;
+  if(recovery.begin()!=="go")return;
+  showToast("جارٍ إعادة تشغيل الكاميرا…",4000);
+  startStream().then(function(){
+    analysisDims();
+    if(S.det&&(S.det.W!==S.AW||S.det.H!==S.AH))
+      S.det=createDetector({w:S.AW,h:S.AH,sensitivity:+$("sens").value});
+    else if(S.det)S.det.reset();
+    S.tracks=[];S.errStreak=0;
+    lastVideoTime=-1;lastVideoAdvanceAt=performance.now();
+    recovery.success();
+    $("retryOv").classList.remove("show");
+    watchdog.beat(performance.now());
+    restartLoop();
+    showToast("أُعيد تشغيل الرصد");
+  }).catch(function(){
+    var act=recovery.failure();
+    if(act==="retry"){
+      showToast("تعذّرت إعادة تشغيل الكاميرا — محاولة أخرى…",4000);
+      setTimeout(function(){reacquireStream(reason);},1600*recovery.attempts);
+    }else{
+      $("retryMsg").textContent="توقّف بث الكاميرا ("+reason+") ولم تنجح إعادة تشغيله تلقائياً. تأكد أن لا تطبيقاً آخر يستخدم الكاميرا ثم حاول مجدداً.";
+      $("retryOv").classList.add("show");
+    }
+  });
+}
+$("retryBtn").onclick=function(){
+  recovery.reset();
+  $("retryOv").classList.remove("show");
+  if(!S.running){start(S.mode);return;}
+  reacquireStream("إعادة يدوية");
+};
 function analysisDims(){
   var vw=cam.videoWidth||720, vh=cam.videoHeight||1280;
   var scale=192/Math.max(vw,vh);
@@ -730,9 +931,13 @@ function capture(t,reason){
   c.fillStyle="#c9ffe9";c.font="600 17px sans-serif";
   var stamp=new Date(now).toLocaleString("ar")+(S.geo?"  ·  "+S.geo:"");
   c.fillText("T-"+String(t.id).padStart(2,"0")+"  "+stamp,10,capCanvas.height-11);
-  var url=capCanvas.toDataURL("image/jpeg",0.82);
+  var url=capCanvas.toDataURL("image/jpeg",0.78);
   var cap={id:t.id,url:url,at:now,label:t.label,conf:t.conf,reason:reason,clip:null,geo:S.geo};
-  S.caps.unshift(cap); if(S.caps.length>60)S.caps.pop();
+  /* hard memory cap: oldest captures (and their clip URLs) are dropped */
+  pushCapped(S.caps,cap,30,function(old){
+    if(old.clip){try{URL.revokeObjectURL(old.clip);}catch(e){} old.clip=null;}
+    old.url=null;
+  });
   var empty=$("railEmpty"); if(empty)empty.remove();
   var btn=document.createElement("button");btn.className="cap";
   btn.innerHTML='<img alt="التقاط"><span>T-'+String(t.id).padStart(2,"0")+" "+
@@ -740,19 +945,27 @@ function capture(t,reason){
   btn.querySelector("img").src=url;
   btn.onclick=function(){openViewer(cap);};
   var caps=$("caps");caps.insertBefore(btn,caps.firstChild);
-  while(caps.children.length>60)caps.removeChild(caps.lastChild);
+  while(caps.children.length>30)caps.removeChild(caps.lastChild);
   $("capN").textContent=S.caps.length;
   var fl=$("alertFlash");fl.classList.remove("go");void fl.offsetWidth;fl.classList.add("go");
   if(S.clip)recordClip(cap);
 }
 function recordClip(cap){
-  if(!window.MediaRecorder||!S.stream)return;
-  try{
+  if(!window.MediaRecorder||!S.stream||S.recorder)return; /* one clip at a time */
+  runGuarded(function(){
     var rec=new MediaRecorder(S.stream),chunks=[];
+    S.recorder=rec;
     rec.ondataavailable=function(e){if(e.data.size)chunks.push(e.data);};
-    rec.onstop=function(){cap.clip=URL.createObjectURL(new Blob(chunks,{type:rec.mimeType}));};
+    rec.onstop=function(){
+      if(S.recorder===rec)S.recorder=null;
+      /* if the capture was already evicted by the memory cap, drop the clip */
+      if(S.caps.indexOf(cap)>=0&&chunks.length)
+        cap.clip=URL.createObjectURL(new Blob(chunks,{type:rec.mimeType}));
+      chunks=[];
+    };
+    rec.onerror=function(){if(S.recorder===rec)S.recorder=null;};
     rec.start();setTimeout(function(){try{rec.stop();}catch(e){}},4000);
-  }catch(e){}
+  },function(){S.recorder=null;});
 }
 function openViewer(cap){
   $("viewImg").src=cap.url;
@@ -769,25 +982,47 @@ $("viewClose").onclick=function(){$("viewer").classList.remove("open");
 
 /* ---------- COCO-SSD: lazy, throttled, never blocks motion ---------- */
 function loadModel(){
-  if(S.model||S.modelLoading)return; S.modelLoading=true;
+  if(S.model||S.modelLoading||S.modelState==="failed")return; S.modelLoading=true;
+  setModelState("loading","يُحمَّل الآن… الرصد الحركي يعمل بدونه");
   function script(src){return new Promise(function(res,rej){
     var s=document.createElement("script");s.src=src;s.onload=res;s.onerror=rej;
     document.head.appendChild(s);});}
-  script("https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js")
-  .then(function(){return script("https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js");})
-  .then(function(){return cocoSsd.load({base:"lite_mobilenet_v2"});})
-  .then(function(m){S.model=m;})
-  .catch(function(){S.modelLoading=false;});
+  function withTimeout(p,ms){return Promise.race([p,new Promise(function(_,rej){
+    setTimeout(function(){rej(new Error("timeout"));},ms);})]);}
+  withTimeout(
+    script("https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js")
+    .then(function(){return script("https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js");})
+    .then(function(){return cocoSsd.load({base:"lite_mobilenet_v2"});}),
+    30000)
+  .then(function(m){S.model=m;S.modelLoading=false;
+    setModelState("ready","جاهز — يصنّف الأجسام (إنسان/طائر…) على الجهاز");})
+  .catch(function(){S.modelLoading=false;S.model=null;
+    /* degrade to motion-only, honestly; motion detection never depends on it */
+    setModelState("failed","تعذّر تحميله — الرصد يعمل بالحركة فقط وسيظهر «لم يُصنَّف»");
+    showToast("تعذّر تحميل نموذج التصنيف — الرصد الحركي مستمر");});
 }
 var inferCanvas=document.createElement("canvas");
 function maybeInfer(now){
-  if(!S.model||now-S.lastInfer<900||!S.tracks.length)return;
-  S.lastInfer=now;
-  var vw=cam.videoWidth,vh=cam.videoHeight;if(!vw)return;
-  var sc=320/Math.max(vw,vh);
+  /* never let classification compete with motion: one at a time, throttled,
+     skipped entirely while analysis is under load */
+  if(!S.model||S.inferBusy||now-S.lastInfer<1400||!S.tracks.length)return;
+  if(S.analysisMs>20)return;
+  S.lastInfer=now;S.inferBusy=true;
+  var vw=cam.videoWidth,vh=cam.videoHeight;
+  if(!vw){S.inferBusy=false;return;}
+  var sc=256/Math.max(vw,vh);
   inferCanvas.width=vw*sc;inferCanvas.height=vh*sc;
-  inferCanvas.getContext("2d").drawImage(cam,0,0,inferCanvas.width,inferCanvas.height);
+  var drawn=runGuarded(function(){
+    inferCanvas.getContext("2d").drawImage(cam,0,0,inferCanvas.width,inferCanvas.height);});
+  if(!drawn){S.inferBusy=false;return;}
+  var settled=false;
+  var hangTimer=setTimeout(function(){
+    if(settled)return; settled=true;S.inferBusy=false;
+    inferFailed("علّق نموذج التصنيف — الرصد يعمل بالحركة فقط");
+  },7000);
   S.model.detect(inferCanvas,8,0.45).then(function(preds){
+    if(settled)return; settled=true;clearTimeout(hangTimer);S.inferBusy=false;
+    S.inferErrors=0;
     S.tracks.forEach(function(t){
       var best=null;
       preds.forEach(function(p){
@@ -800,48 +1035,158 @@ function maybeInfer(now){
       });
       if(best){t.label=best.class;t.conf=best.score;}
     });
-  }).catch(function(){});
+  }).catch(function(){
+    if(settled)return; settled=true;clearTimeout(hangTimer);S.inferBusy=false;
+    inferFailed("تعطّل نموذج التصنيف — الرصد يعمل بالحركة فقط");
+  });
+}
+function inferFailed(msg){
+  S.inferErrors++;
+  if(S.inferErrors>=2&&S.model){
+    S.model=null;   /* motion-only from here; never drag detection down */
+    setModelState("failed","تعطّل — الرصد يعمل بالحركة فقط وسيظهر «لم يُصنَّف»");
+    showToast(msg);
+  }
 }
 
-/* ---------- main analysis loop: adaptive rate, skip under load ---------- */
-var loopTimer=null;
-function loop(){
-  if(!S.running)return;
+/* ---------- main analysis loop: error-isolated, always reschedules ----------
+   Every subsystem (motion, capture, sound, inference, drawing) runs guarded:
+   an exception in any of them can never break the chain. The next frame is
+   scheduled in `finally`, the watchdog restarts the loop if frames stop
+   completing, and adaptive skipping has a hard floor (nextInterval). */
+var loopTimer=null,loopGen=0;
+function scheduleLoop(gen,delay){
+  loopTimer=setTimeout(function(){loop(gen);},delay);
+}
+function restartLoop(){
+  loopGen++;clearTimeout(loopTimer);
+  watchdog.beat(performance.now());
+  if(S.running)scheduleLoop(loopGen,0);
+}
+function loop(gen){
+  if(!S.running||gen!==loopGen)return;
   var t0=performance.now();
-  if(cam.readyState>=2&&cam.videoWidth){
-    var g=grabGray();
-    var r=S.det.process(g,t0);
-    S.tracks=r.tracks;
-    updateHeatFlow(g);
-    r.episodes.forEach(function(t){
-      var zone=t.cy<S.AH*0.45?"sky":"gnd";
-      capture(t,"بدأ الحركة — "+(zone==="sky"?"منطقة السماء":"منطقة الأرض"));
-      if((zone==="sky"&&S.zoneSky)||(zone==="gnd"&&S.zoneGnd))alarm(zone);
-    });
-    if(S.perim)S.tracks.forEach(function(t){
-      var side=t.cx<S.AW/2?-1:1;
-      if(t._side&&side!==t._side&&t.state==="moving"){
-        capture(t,"عبر خط المحيط");alarm("gnd");}
-      t._side=side;
-    });
-    maybeInfer(t0);
-    drawOverlay();
-    if(S.mode==="radar"){
-      var dpr=Math.min(2,window.devicePixelRatio||1);
-      var sw=stage.clientWidth,sh=stage.clientHeight;
-      if(scopeMain.width!==sw*dpr){scopeMain.width=sw*dpr;scopeMain.height=sh*dpr;}
-      drawScope(scopeMain,true);
-    }else drawScope(scopePip,false);
-    sweepA+=0.045;
+  try{
+    var gatePaused=rotGate.isPaused(t0);
+    var gp=$("gatePill");
+    if(gatePaused){gp.textContent="متوقف مؤقتاً — دوران سريع";gp.classList.add("show");}
+    else if(t0<S.sceneResetUntil){gp.textContent="إعادة معايرة المشهد…";gp.classList.add("show");}
+    else gp.classList.remove("show");
+
+    if(cam.readyState>=2&&cam.videoWidth&&S.det){
+      var r=null;
+      var ok=runGuarded(function(){
+        var g=grabGray();
+        r=S.det.process(g,t0);
+        S.tracks=r.tracks;
+        runGuarded(function(){updateHeatFlow(g);});
+      },function(){ /* analysis error: counted below, loop lives on */ });
+      if(ok){
+        S.errStreak=0;
+        if(r&&r.sceneReset)S.sceneResetUntil=t0+700;
+        if(r&&!gatePaused){
+          r.episodes.forEach(function(t){
+            var zone=t.cy<S.AH*0.45?"sky":"gnd";
+            runGuarded(function(){
+              capture(t,"بدأ الحركة — "+(zone==="sky"?"منطقة السماء":"منطقة الأرض"));});
+            runGuarded(function(){
+              if((zone==="sky"&&S.zoneSky)||(zone==="gnd"&&S.zoneGnd))alarm(zone);});
+          });
+          if(S.perim)S.tracks.forEach(function(t){
+            var side=t.cx<S.AW/2?-1:1;
+            if(t._side&&side!==t._side&&t.state==="moving"){
+              runGuarded(function(){capture(t,"عبر خط المحيط");});
+              runGuarded(function(){alarm("gnd");});
+            }
+            t._side=side;
+          });
+        }
+        runGuarded(function(){maybeInfer(t0);});
+      }else{
+        /* repeated analysis failure = sick stream/detector: recover, don't freeze */
+        S.errStreak++;
+        if(S.errStreak>=12&&t0-S.lastRecoveryAt>6000){
+          S.lastRecoveryAt=t0;S.errStreak=0;
+          if(S.det)S.det.reset();
+          reacquireStream("تعطّل تحليل الصورة");
+        }
+      }
+      runGuarded(function(){drawOverlay();});
+      runGuarded(function(){
+        if(S.mode==="radar"){
+          var dpr=Math.min(2,window.devicePixelRatio||1);
+          var sw=stage.clientWidth,sh=stage.clientHeight;
+          if(sw&&scopeMain.width!==sw*dpr){scopeMain.width=sw*dpr;scopeMain.height=sh*dpr;}
+          drawScope(scopeMain,true);
+        }else drawScope(scopePip,false);
+      });
+      sweepA+=0.045;
+    }else if(S.running&&recovery.state==="idle"){
+      /* video not ready yet (starting / swapping): keep beating, watchdog
+         + stream-health checks below decide if this becomes a re-acquire */
+      if(cam.paused&&!document.hidden)runGuarded(function(){
+        cam.play().catch(function(){});});
+    }
+  }catch(e){ /* last-resort guard: nothing escapes a frame */ }
+  finally{
+    var dt=performance.now()-t0;
+    S.analysisMs=S.analysisMs*0.85+dt*0.15;
+    S.interval=nextInterval(S.analysisMs);   /* floor: never effectively stops */
+    S.frames++;
+    if(t0-S.fpsAt>1000){S.fps=S.frames;S.frames=0;S.fpsAt=t0;
+      runGuarded(function(){
+        $("fpsN").textContent=S.fps;$("trkN").textContent=S.tracks.length;});}
+    watchdog.beat(performance.now());
+    if(S.running&&gen===loopGen)
+      scheduleLoop(gen,Math.max(16,S.interval-dt));
   }
-  var dt=performance.now()-t0;
-  S.analysisMs=S.analysisMs*0.85+dt*0.15;
-  /* adapt: keep analysis under ~40% of frame budget */
-  S.interval=S.analysisMs>26?150:S.analysisMs>15?110:83;
-  S.frames++;
-  if(t0-S.fpsAt>1000){S.fps=S.frames;S.frames=0;S.fpsAt=t0;
-    $("fpsN").textContent=S.fps;$("trkN").textContent=S.tracks.length;}
-  loopTimer=setTimeout(loop,Math.max(16,S.interval-dt));
+}
+/* Watchdog + stream-health monitor: runs independently of the loop chain.
+   If no analysis frame completes for >2s while running, restart the loop;
+   if the video clock stops advancing, re-acquire the camera. */
+setInterval(function(){
+  if(!S.running||document.hidden)return;
+  var now=performance.now();
+  if(watchdog.check(now,true)){
+    showToast("أُعيد تشغيل الرصد");
+    restartLoop();
+    return;
+  }
+  if(recovery.state!=="idle")return;
+  var tr=S.stream&&S.stream.getVideoTracks()[0];
+  if(!tr||tr.readyState==="ended"){reacquireStream("انتهى بث الكاميرا");return;}
+  if(cam.readyState>=2&&!cam.paused){
+    if(cam.currentTime!==lastVideoTime){
+      lastVideoTime=cam.currentTime;lastVideoAdvanceAt=now;
+    }else if(lastVideoAdvanceAt&&now-lastVideoAdvanceAt>3500){
+      lastVideoAdvanceAt=now;
+      reacquireStream("تجمّد بث الكاميرا");
+    }
+  }else if(cam.paused&&now-lastPlayTryAt>2000){
+    lastPlayTryAt=now;
+    cam.play().catch(function(){});
+  }
+},500);
+document.addEventListener("visibilitychange",function(){
+  if(document.hidden)return;
+  /* returning from background/lock: timers were throttled, video may be
+     paused or its track ended — resume everything, never stay frozen */
+  watchdog.beat(performance.now());
+  lastVideoTime=-1;lastVideoAdvanceAt=performance.now();
+  if(S.running){
+    var tr=S.stream&&S.stream.getVideoTracks()[0];
+    if(!tr||tr.readyState==="ended")reacquireStream("انتهى بث الكاميرا أثناء الخلفية");
+    else{cam.play().catch(function(){});restartLoop();}
+    requestWakeLock();
+  }
+});
+var wakeLock=null;
+function requestWakeLock(){
+  if(!navigator.wakeLock||wakeLock)return;
+  navigator.wakeLock.request("screen").then(function(wl){
+    wakeLock=wl;
+    wl.addEventListener("release",function(){wakeLock=null;});
+  }).catch(function(){});
 }
 
 /* ---------- start / stop ---------- */
@@ -862,12 +1207,16 @@ function start(mode){
     err.textContent="الكاميرا غير متاحة هنا — افتح الرابط في Safari أو Chrome واسمح بإذن الكاميرا.";
     err.style.display="block";return;
   }
+  recovery.reset();rotGate.reset();
+  if(S.modelState==="failed"&&!S.model){S.modelState="idle";S.inferErrors=0;}
   startStream().then(function(){
     analysisDims();
     S.det=createDetector({w:S.AW,h:S.AH,sensitivity:+$("sens").value});
     S.tracks=[];S.running=true;S.sessionStart=Date.now();S.fpsAt=performance.now();
+    S.errStreak=0;lastVideoTime=-1;lastVideoAdvanceAt=performance.now();
     heatGrid=null;prevGray=null;
-    setRunningUI();loop();
+    $("retryOv").classList.remove("show");
+    setRunningUI();restartLoop();requestWakeLock();
     setTimeout(loadModel,2500);           /* lazy: after detection is live */
     if(navigator.geolocation)navigator.geolocation.getCurrentPosition(function(p){
       S.geo=p.coords.latitude.toFixed(5)+", "+p.coords.longitude.toFixed(5);
@@ -879,9 +1228,15 @@ function start(mode){
   });
 }
 function stop(){
-  S.running=false;clearTimeout(loopTimer);
-  if(S.stream)S.stream.getTracks().forEach(function(t){t.stop();});
+  S.running=false;loopGen++;clearTimeout(loopTimer);
+  recovery.reset();rotGate.reset();
+  if(S.recorder){try{S.recorder.stop();}catch(e){} S.recorder=null;}
+  if(wakeLock){try{wakeLock.release();}catch(e){} wakeLock=null;}
+  if(S.stream)S.stream.getTracks().forEach(function(t){
+    t.onended=null;t.onmute=null;t.onunmute=null;t.stop();});
   S.stream=null;cam.srcObject=null;S.tracks=[];
+  $("gatePill").classList.remove("show");
+  $("retryOv").classList.remove("show");
   octx.clearRect(0,0,ov.width,ov.height);
   setRunningUI();
 }
@@ -899,8 +1254,13 @@ $("soundBtn").onclick=function(){S.sound=!S.sound;
   $("soundBtn").classList.toggle("on",S.sound);if(S.sound)alarm("gnd");};
 $("flipBtn").onclick=function(){
   S.facing=S.facing==="environment"?"user":"environment";
-  if(S.running)startStream().then(function(){analysisDims();
-    S.det=createDetector({w:S.AW,h:S.AH,sensitivity:+$("sens").value});});
+  if(!S.running)return;
+  recovery.reset();
+  startStream().then(function(){analysisDims();
+    S.det=createDetector({w:S.AW,h:S.AH,sensitivity:+$("sens").value});
+    S.tracks=[];lastVideoTime=-1;lastVideoAdvanceAt=performance.now();
+    restartLoop();
+  }).catch(function(){reacquireStream("تعذّر قلب الكاميرا");});
 };
 $("torchBtn").onclick=function(){
   if(!S.stream)return;
@@ -916,7 +1276,7 @@ function requestOrientation(){
   function on(e){
     var h=e.webkitCompassHeading!=null?e.webkitCompassHeading:
       (e.alpha!=null?360-e.alpha:null);
-    if(h!=null)S.heading=h;
+    if(h!=null){S.heading=h;rotGate.update(h,performance.now());}
   }
   if(window.DeviceOrientationEvent&&DeviceOrientationEvent.requestPermission)
     DeviceOrientationEvent.requestPermission().then(function(r){
