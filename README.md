@@ -1,3 +1,17 @@
+<!-- discoverability-v1 -->
+<div align="center">
+
+<img src="assets/banner.svg" alt="Camera Radar | رادار الكاميرا" width="100%"/>
+
+[![Live Demo](https://img.shields.io/badge/▶_Live_Demo-Open_Now-e11d2e?style=for-the-badge)](https://murtaza-omr.github.io/camera-radar/)
+[![GitHub Stars](https://img.shields.io/github/stars/Murtaza-omr/camera-radar?style=for-the-badge&color=yellow)](https://github.com/Murtaza-omr/camera-radar/stargazers)
+[![Last Commit](https://img.shields.io/github/last-commit/Murtaza-omr/camera-radar?style=for-the-badge)](https://github.com/Murtaza-omr/camera-radar/commits)
+[![Arabic / English](https://img.shields.io/badge/Arabic_%2F_English-bilingual-green?style=for-the-badge)](https://murtaza-omr.github.io/camera-radar/)
+
+### ▶️ [جرّبه الآن مباشرة | Try the Live Demo](https://murtaza-omr.github.io/camera-radar/)
+
+</div>
+
 # 📡 رادار الكاميرا — Camera Radar
 
 تطبيق ويب عربي (RTL) يحوّل كاميرا هاتفك إلى رادار كشف حركة حقيقي: يرصد الأجسام المتحركة فعلاً — إنسان، باب يُفتح، طائر، طيارة قريبة — ويرسمها كنقاط على شاشة رادار دائرية، ويلتقط صورة حقيقية لكل جسم متحرك مع صوت تنبيه عالٍ. كل التحليل يتم على جهازك نفسه؛ لا يُرفع أي فيديو إلى أي خادم.
@@ -58,4 +72,14 @@
 ---
 
 صُنع بواسطة **المبرمج مرتضى** — [@Murtaza-omr](https://github.com/Murtaza-omr)
-<!-- تحديث النشر -->
+
+---
+
+## 🔎 كلمات بحث | Keywords
+
+**English:** camera motion detection, browser radar, object detection COCO-SSD, motion alarm, perimeter security, computer vision, Arabic RTL, bilingual web app, real dashboard, Sabouna AI assistant, Programmer Mortada.
+
+**بالعربي:** رصد حركة بالكاميرا، رادار متصفح، كشف أجسام، تنبيه حركة، رؤية حاسوبية، تطبيق ويب عربي إنجليزي، لوحة تحكم حقيقية، مساعد صابونة AI، المبرمج مرتضى.
+
+**Topics:** `motion-detection · computer-vision · coco-ssd · camera · radar · security · arabic`
+
